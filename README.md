@@ -5,12 +5,13 @@
 **Turn any illustration or photo into a `60 fps` 3D holographic quicksand collector card — and rip it open inside a tactile 3D booster pack.**
 
 [![Version](https://img.shields.io/badge/release-v2.5%20Pack%20Opener-111827?style=flat-square)](https://github.com/deepslit/holo-card-3d)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Play%20Pack%20Opener-f59e0b?style=flat-square)](https://deepslit.github.io/holo-card-3d/pack-opener/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square)](LICENSE)
 [![Renderer](https://img.shields.io/badge/renderer-Offline%20WebGL2%20%2B%20WebGL1-059669?style=flat-square)](#interactive-museum-vitrine-web-ui--offline-gpu-studio)
 [![Agent Skill](https://img.shields.io/badge/SKILL.md-Universal%20Agent%20Skill-7c3aed?style=flat-square)](SKILL.md)
 [![Gitee Mirror](https://img.shields.io/badge/mirror-Gitee%20Auto--Sync-c71d23?style=flat-square)](https://gitee.com/deepslit/holo-card-3d)
 
-**English** · **[简体中文](README.zh-CN.md)** · **[⚡ 30s Quick Start](#-30-second-quick-start)** · **[🃏 Play 3D Pack Opener](#-pc-3d-booster-pack-opener-play-in-browser)** · **[📐 Craft & Presets](#complete-craft--preset-reference)**
+**English** · **[简体中文](README.zh-CN.md)** · **[⚡ 30s Quick Start](#-30-second-quick-start)** · **[🃏 Play Online Now](https://deepslit.github.io/holo-card-3d/pack-opener/)** · **[📐 Craft & Presets](#complete-craft--preset-reference)**
 
 <br />
 
@@ -54,7 +55,7 @@ Every card you craft doesn't have to sit alone in a folder — **seal it inside 
 
 ### Play Immediately (Zero `pip install` Needed)
 
-- **Static Web Edition (GitHub Pages Ready)**: Open [`docs/pack-opener/`](docs/pack-opener/) or play online at `https://deepslit.github.io/holo-card-3d/pack-opener/` (once GitHub Pages is enabled for `main` / `/docs`). Drag & drop any generated `.html` or animated `.webp` straight onto the page.
+- **Play Online (GitHub Pages)**: **[https://deepslit.github.io/holo-card-3d/pack-opener/](https://deepslit.github.io/holo-card-3d/pack-opener/)** — open straight in your desktop browser and drag & drop any exported `.html` or animated `.webp` card into the pack pool.
 - **One-Command Local Play (Pure Python Stdlib + Auto-Inject Your Cards)**:
 
 ```bash

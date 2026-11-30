@@ -5,12 +5,13 @@
 **把任意立绘或照片一键做成 `60 fps` 3D 全息流麻收藏卡 —— 再亲手塞进 3D 锡箔盲盒卡包里撕开把玩。**
 
 [![Version](https://img.shields.io/badge/release-v2.5%20Pack%20Opener-111827?style=flat-square)](https://github.com/deepslit/holo-card-3d)
+[![在线试玩](https://img.shields.io/badge/在线试玩-3D%20全息拆卡模拟器-f59e0b?style=flat-square)](https://deepslit.github.io/holo-card-3d/pack-opener/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square)](LICENSE)
 [![Renderer](https://img.shields.io/badge/renderer-离线%20WebGL2%20%2B%20WebGL1-059669?style=flat-square)](#%EF%B8%8F-展柜级-web-交互界面与离线-gpu-导出工坊)
 [![Agent Skill](https://img.shields.io/badge/SKILL.md-跨智能体通用技能-7c3aed?style=flat-square)](SKILL.md)
 [![Gitee Mirror](https://img.shields.io/badge/镜像-Gitee%20极速同步-c71d23?style=flat-square)](https://gitee.com/deepslit/holo-card-3d)
 
-**[English](README.md)** · **简体中文** · **[⚡ 30 秒极速上手](#-30-秒极速上手)** · **[🃏 游玩 3D 拆卡模拟器](#-pc-桌面端-3d-全息拆卡模拟器开包把玩)** · **[📐 完整工艺与预设一览](#complete-craft--preset-reference-zh)**
+**[English](README.md)** · **简体中文** · **[⚡ 30 秒极速上手](#-30-秒极速上手)** · **[🃏 在线试玩拆卡模拟器](https://deepslit.github.io/holo-card-3d/pack-opener/)** · **[📐 完整工艺与预设一览](#complete-craft--preset-reference-zh)**
 
 <br />
 
@@ -54,7 +55,7 @@
 
 ### 立刻开玩（无需安装 `pip` 依赖）
 
-- **纯静态网页版（GitHub Pages 就绪）**：直接打开 [`docs/pack-opener/`](docs/pack-opener/) 或在开启 Pages 后在线访问 `https://deepslit.github.io/holo-card-3d/pack-opener/`，支持把任意生成的 `.html` / 动态 `.webp` 拖进网页加入卡池。
+- **直接在线玩（GitHub Pages）**：**[https://deepslit.github.io/holo-card-3d/pack-opener/](https://deepslit.github.io/holo-card-3d/pack-opener/)** —— 电脑浏览器打开即可体验，支持把生成的 `.html` 或动态 `.webp` 直接拖进网页加入卡池。
 - **本地一键开玩（纯 Python 标准库，自动把你做的卡塞进首包）**：
 
 ```bash
