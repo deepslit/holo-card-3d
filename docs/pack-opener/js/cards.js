@@ -78,7 +78,7 @@
           '<div class="slab s3"></div>' +
           '<div class="slab s4"></div>' +
           '<div class="face">' +
-            '<img class="sar-bg-layer" src="' + card.layers.bg + '" alt="" loading="eager">' +
+            '<img class="sar-bg-layer" draggable="false" src="' + card.layers.bg + '" alt="" loading="eager">' +
             '<div class="sar-pop-shadow"></div>' +
             '<div class="holo"></div>' +
             '<div class="sar-sweep"></div>' +
@@ -86,9 +86,9 @@
             '<div class="glaze"></div>' +
             '<div class="sar-rim"></div>' +
           '</div>' +
-          '<div class="sar-layer-fg"><img src="' + card.layers.fg + '" alt="" loading="eager"></div>' +
-          '<div class="sar-layer-mid"><img src="' + card.layers.mid + '" alt="' + title + '" loading="eager"></div>' +
-          '<div class="sar-layer-fg-lip"><img src="' + card.layers.fg + '" alt="" loading="eager"></div>' +
+          '<div class="sar-layer-fg"><img draggable="false" src="' + card.layers.fg + '" alt="" loading="eager"></div>' +
+          '<div class="sar-layer-mid"><img draggable="false" src="' + card.layers.mid + '" alt="' + title + '" loading="eager"></div>' +
+          '<div class="sar-layer-fg-lip"><img draggable="false" src="' + card.layers.fg + '" alt="" loading="eager"></div>' +
           newTag +
           '<span class="sar-badge">' + (card.badge || "SAR") + '</span>' +
           '<div class="sar-footer">' +
@@ -104,7 +104,7 @@
         '<div class="slab s3"></div>' +
         '<div class="slab s4"></div>' +
         '<div class="face">' +
-          '<img class="sar-art" src="' + imgSrc + '" alt="' + title + '" loading="eager">' +
+          '<img class="sar-art" draggable="false" src="' + imgSrc + '" alt="' + title + '" loading="eager">' +
           '<div class="holo"></div>' +
           '<div class="sar-sweep"></div>' +
           '<div class="glare"></div>' +
@@ -187,7 +187,7 @@
         <div class="glare"></div>
         <div class="glaze"></div>
       </div>
-      <div class="pop"><img src="${card.sprite || card.thumb}" alt="${title}"></div>
+      <div class="pop"><img draggable="false" src="${card.sprite || card.thumb}" alt="${title}"></div>
     `;
   }
 

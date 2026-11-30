@@ -760,6 +760,18 @@
     renderCollectionGrid();
   });
 
+  document.addEventListener("dragstart", function (e) {
+    e.preventDefault();
+  });
+
+  function isExternalFileDrag(dt) {
+    if (!dt || !dt.types) return false;
+    var types = Array.prototype.slice.call(dt.types);
+    if (types.indexOf("Files") < 0) return false;
+    if (types.indexOf("text/html") >= 0 || types.indexOf("text/uri-list") >= 0) return false;
+    return true;
+  }
+
   if (btnImport && impDrawer) {
     btnImport.addEventListener("click", function () {
       renderImportList();
@@ -774,17 +786,20 @@
       handleFiles(impFileInput.files);
       impFileInput.value = "";
     });
-    impDropzone.addEventListener("dragover", function (e) { e.preventDefault(); impDropzone.classList.add("drag"); });
+    impDropzone.addEventListener("dragover", function (e) {
+      e.preventDefault();
+      if (isExternalFileDrag(e.dataTransfer)) impDropzone.classList.add("drag");
+    });
     impDropzone.addEventListener("dragleave", function () { impDropzone.classList.remove("drag"); });
     impDropzone.addEventListener("drop", function (e) {
       e.preventDefault();
       impDropzone.classList.remove("drag");
-      handleFiles(e.dataTransfer.files);
+      if (isExternalFileDrag(e.dataTransfer)) handleFiles(e.dataTransfer.files);
     });
 
     var dragDepth = 0;
     window.addEventListener("dragenter", function (e) {
-      if (e.dataTransfer && Array.prototype.slice.call(e.dataTransfer.types || []).indexOf("Files") >= 0) {
+      if (isExternalFileDrag(e.dataTransfer)) {
         dragDepth++;
         globalDrop.classList.add("active");
       }
@@ -798,7 +813,7 @@
       e.preventDefault();
       dragDepth = 0;
       globalDrop.classList.remove("active");
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      if (isExternalFileDrag(e.dataTransfer) && e.dataTransfer.files && e.dataTransfer.files.length) {
         handleFiles(e.dataTransfer.files).then(function () {
           impDrawer.classList.add("open");
         });
