@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Holo Card 3D · 3D 全息拆卡模拟器</title>
+<link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+
+<div class="hud-left">
+  <button class="pill-btn pity-pill" id="btnGacha" type="button" title="抽卡保底与记录">
+    <span class="pity-dot"></span>
+    <span id="pityPillText">纪念保底 0/5</span>
+  </button>
+</div>
+
+<div class="hud-top">
+  <button class="pill-btn" id="btnColl" type="button" title="图鉴">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="7" height="10" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="10" rx="1.5"/><path d="M5 19.5h14"/></svg>
+    <span class="count-badge" id="collCount">0/32</span>
+  </button>
+  <button class="pill-btn icon-only" id="btnImport" type="button" title="导入卡片">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button class="pill-btn" id="btnLang" type="button" title="Switch Language">EN</button>
+  <a class="pill-btn repo-pill" href="https://github.com/deepslit/holo-card-3d" target="_blank" rel="noopener noreferrer" title="GitHub · holo-card-3d">holo-card-3d ↗</a>
+  <button class="pill-btn icon-only" id="btnMute" type="button" aria-label="Mute sound" aria-pressed="false" title="静音">
+    <svg id="iconVolOn" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <svg id="iconVolOff" viewBox="0 0 24 24" style="display:none"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
+  </button>
+</div>
+
+<main class="stage">
+  <div class="scene" id="scene">
+    <div class="ground" id="ground"></div>
+    <div class="pack" id="pack"></div>
+    <div class="cards-fan" id="cardsFan"></div>
+  </div>
+</main>
+
+<canvas class="fx" id="fx" aria-hidden="true"></canvas>
+<div class="sar-flash-layer" id="sarFlash" aria-hidden="true"></div>
+<button class="sar-banner" id="sarBanner" type="button" style="display:none"></button>
+<div class="stage-hint" id="stageHint"></div>
+
+<div class="again-wrap" id="againWrap">
+  <button class="again-btn" id="btnAgain" type="button">再拆一包</button>
+  <button class="again-btn primary" id="btnAgainFeatured" type="button" style="display:none">拆含新导入卡的包</button>
+</div>
+
+<!-- 3D / WebGL2 Inspection Modal -->
+<div class="modal-backdrop" id="inspectModal" role="dialog" aria-modal="true" aria-label="Card Inspector">
+  <div class="inspect-shell">
+    <div class="inspect-topbar">
+      <div class="inspect-meta">
+        <span class="inspect-chip" id="inspectChip">SAR</span>
+        <span class="inspect-title" id="inspectTitle"></span>
+        <span class="inspect-no" id="inspectNo"></span>
+      </div>
+      <div class="inspect-actions">
+        <button class="inspect-mode-btn" id="btnInspectMode" type="button" style="display:none">拉出把玩</button>
+        <button class="icon-btn-dark" id="btnInspectPrev" type="button" aria-label="Previous card">‹</button>
+        <button class="icon-btn-dark" id="btnInspectNext" type="button" aria-label="Next card">›</button>
+        <button class="icon-btn-dark" id="btnInspectClose" type="button" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="inspect-body" id="inspectBody"></div>
+    <div class="inspect-craft-bar" id="inspectCraftBar" style="display:none">
+      <button class="craft-chip active" data-craft="prism" data-ui-i18n="craftPrism" type="button">原版流麻</button>
+      <button class="craft-chip" data-craft="starburst" data-ui-i18n="craftStarburst" type="button">放射星芒</button>
+      <button class="craft-chip" data-craft="cracked" data-ui-i18n="craftCracked" type="button">碎冰晶面</button>
+      <button class="craft-chip" data-craft="gold" data-ui-i18n="craftGold" type="button">鎏金浮雕</button>
+      <span class="craft-sep" id="inspectBgSep"></span>
+      <button class="bg-chip active" data-bg="0" data-ui-i18n="bgStudio" type="button">深邃绒黑</button>
+      <button class="bg-chip" data-bg="1" data-ui-i18n="bgObsidian" type="button">极夜曜石</button>
+      <button class="bg-chip" data-bg="2" data-ui-i18n="bgGallery" type="button">白昼展馆</button>
+    </div>
+  </div>
+</div>
+
+<!-- Gacha Rules, Pity & History Drawer -->
+<div class="drawer-backdrop" id="gachaDrawer" role="dialog" aria-modal="true" aria-label="Gacha Rules">
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h2 data-ui-i18n="gachaTitle">抽卡机制与保底记录</h2>
+      <button class="drawer-close" id="btnGachaClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="drawer-body" id="gachaDrawerBody"></div>
+  </div>
+</div>
+
+<!-- Collection Drawer -->
+<div class="drawer-backdrop" id="collDrawer" role="dialog" aria-modal="true" aria-label="Collection">
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h2 data-ui-i18n="collTitle">图鉴收藏</h2>
+      <button class="drawer-close" id="btnCollClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="coll-filters" id="collFilters">
+        <button class="filter-chip active" data-filter="all" data-ui-i18n="filterAll" type="button">全部</button>
+        <button class="filter-chip" data-filter="sar" data-ui-i18n="filterSar" type="button">纪念 SAR</button>
+        <button class="filter-chip" data-filter="gold" data-ui-i18n="filterGold" type="button">金卡 SR</button>
+        <button class="filter-chip" data-filter="rare" data-ui-i18n="filterRare" type="button">稀有</button>
+        <button class="filter-chip" data-filter="common" data-ui-i18n="filterCommon" type="button">普通</button>
+      </div>
+      <div id="collContent"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Import Drawer -->
+<div class="drawer-backdrop" id="impDrawer" role="dialog" aria-modal="true" aria-label="Import Cards">
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h2 data-ui-i18n="impTitle">导入卡片 (.html / .webp)</h2>
+      <button class="drawer-close" id="btnImpClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="dropzone" id="impDropzone">
+        <strong data-ui-i18n="dropHeadline">拖拽或点击选择卡片文件</strong>
+        <p data-ui-i18n="dropSub">支持 holo-card-3d 导出的 .html（可进入完整 WebGL2 交互）、动态 .webp 或静图 .png/.jpg</p>
+        <input id="impFileInput" type="file" accept=".html,.htm,.webp,.png,.jpg,.jpeg" multiple hidden>
+      </div>
+      <div class="import-list" id="impList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="global-drop" id="globalDrop">
+  <strong style="font-size:18px" data-ui-i18n="globalDropTitle">松开即可导入卡片到卡池</strong>
+  <span style="font-size:13px;color:var(--muted)" data-ui-i18n="globalDropSub">自动识别 .html 全息卡与 .webp 动态卡</span>
+</div>
+
+<script src="./data/manifest.js"></script>
+<script src="./js/storage.js"></script>
+<script src="./js/gacha.js"></script>
+<script src="./js/audio.js"></script>
+<script src="./js/pack.js"></script>
+<script src="./js/sar_webgl.js"></script>
+<script src="./js/cards.js"></script>
+<script src="./js/importer.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>

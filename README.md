@@ -125,6 +125,27 @@ python scripts/run_pipeline.py --workdir ./my_card --stage all
 
 ---
 
+## PC 3D Booster Pack Opener (Play in Browser)
+
+Tear open 3D foil booster packs right on desktop with uncapped 60fps foil sheen, 18-slice crimped seams, memorial pity rules, elastic drag-character-out-of-frame inspection, and drag-and-drop import for your own generated cards:
+
+- **Static Web Edition** (GitHub Pages ready): `docs/pack-opener/` (or `https://deepslit.github.io/holo-card-3d/pack-opener/` once GitHub Pages is enabled for `docs/`).
+- **One-Command Local Play (with auto-injected custom cards)**:
+  ```bash
+  # Play locally on http://127.0.0.1:8765/ and feature your generated cards in pack 1
+  python scripts/play_pack_opener.py --workdir ./my_card
+  # Or pass specific .html / .webp files directly
+  python scripts/play_pack_opener.py --card ./my_card/output/holographic_card.html
+  ```
+- **Desktop Controls**:
+  - `Drag top foil` / `Click` / `Space` — Tear open the pack (stops mid-tear on release!) or deal the next pack
+  - `1`–`5` or Click — Open 3D Card Inspector (drag on card to pull the subject out of frame!)
+  - `Pull-Out 3D` / `Craft Studio` toggle — Switch imported `.html` cards between elastic 3D pull-out & original WebGL2 studio
+  - Craft & Backdrop dock — Switch **Prism Sand / Starburst / Cracked Ice / Gold Emboss** and **Dark Velvet / Obsidian / Gallery White**
+  - `C` Collection · `I` Import Cards · `M` Mute · `R` Next Pack · `Esc` Close
+
+---
+
 ## Repository Layout
 
 ```text
@@ -139,7 +160,7 @@ holo-card-3d/
 │   ├── card_config.example.json
 │   ├── palettes.json
 │   └── frames/               # 8 built-in 1200x1600 SDF RGBA collector frames
-├── docs/                     # README showcase GIFs (cards & Web UI demo)
+├── docs/                     # README showcase GIFs + static PC pack opener (`pack-opener/`)
 ├── references/
 │   ├── prompt-templates.md   # Route 2/3 layer generation prompts
 │   └── standard-spec.md      # Frozen optical, preset, motion, lint & QA invariants
@@ -152,6 +173,7 @@ holo-card-3d/
     ├── prepare_assets.py     # Smart framing, 6 procedural BGs, dynamic frame tint, asset lint
     ├── build_html_card.py    # 60fps WebGL2 gallery UI, live craft popover & offline WebP/GIF export
     ├── render_card.py        # Fast --preview-only & full 84-frame CPU WebP/GIF renderer
+    ├── play_pack_opener.py   # Stdlib local server & custom card injector for docs/pack-opener/
     └── verify_outputs.py     # Separated technical PASS & visual QA checklist
 ```
 

@@ -123,6 +123,27 @@ python scripts/run_pipeline.py --workdir ./my_card --stage all
 
 ---
 
+## PC 桌面端 3D 全息拆卡模拟器（开包把玩）
+
+在桌面浏览器里享受完整 60fps 3D 全息箔卡包：支持沿封口半撕开、18 层立体折边封袋、纪念卡防重保底、精赏界面**拖拽人物拉出卡框**的弹簧手感，以及拖拽导入你亲手生成的 `.html` / `.webp` 卡片：
+
+- **纯静态网页版**（支持 GitHub Pages）：`docs/pack-opener/`（开启 `docs/` Pages 后即可直接在线玩：`https://deepslit.github.io/holo-card-3d/pack-opener/`）。
+- **本地一键开玩（自动把你生成的卡塞进第一包）**：
+  ```bash
+  # 在 http://127.0.0.1:8765/ 启动本地模拟器，并自动把 ./my_card 塞入首包卡池
+  python scripts/play_pack_opener.py --workdir ./my_card
+  # 也可以直接指定单张 .html 或 .webp 文件
+  python scripts/play_pack_opener.py --card ./my_card/output/holographic_card.html
+  ```
+- **桌面端快捷操作**：
+  - 沿卡包顶部拖拽 / 点击 / `Space`：撕开卡包（半撕松手可停在开袋态）或开下一包
+  - 按 `1`–`5` 或点击卡片：进入 3D 精赏（在卡面上拖拽可把角色主体弹性拉出边框！）
+  - `拉出把玩` / `原版工坊` 切换按钮：针对导入的 `.html` 卡，在「WebGL1 拉出把玩」与「完整 WebGL2 工艺工坊 + 离线导出」间一键切换
+  - 底部工艺 & 展台栏：实时切换 **原版流麻 / 放射星芒 / 碎冰晶面 / 鎏金浮雕** 与 **深邃绒黑 / 极夜曜石 / 白昼展馆**
+  - `C` 图鉴 · `I` 导入卡片 · `M` 静音 · `R` 再拆一包 · `Esc` 关闭弹层
+
+---
+
 ## 仓库目录结构
 
 ```text
@@ -137,7 +158,7 @@ holo-card-3d/
 │   ├── card_config.example.json
 │   ├── palettes.json
 │   └── frames/               # 8 款内置 1200x1600 矢量 SDF RGBA 收藏卡边框
-├── docs/                     # README 演示动图（成卡展示 & Web UI 演示）
+├── docs/                     # README 演示动图与 PC 3D 全息拆卡模拟器（pack-opener/）
 ├── references/
 │   ├── prompt-templates.md   # 路线 2/3 分层生图提示词模板
 │   └── standard-spec.md      # 光学、预设、动态、Asset Lint 与 QA 规范
@@ -150,6 +171,7 @@ holo-card-3d/
     ├── prepare_assets.py     # 智能构图、6 款程序化背景、边框动态着染、资产体检
     ├── build_html_card.py    # 60fps 展柜级 HTML、实时工艺弹层与离线 WebP/GIF 导出
     ├── render_card.py        # 3 秒快速预览与 84 帧 CPU WebP/GIF 渲染器
+    ├── play_pack_opener.py   # 纯标准库本地拆卡模拟器服务器（支持自动注入本地成品卡）
     └── verify_outputs.py     # 客观技术校验 + 视觉 QA 检查单
 ```
 

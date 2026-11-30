@@ -105,9 +105,15 @@ State accurate per-format frame rates explicitly on delivery:
 2. `holographic_card.webp` — `690x960` transparent RGBA animated WebP (**`84` frames @ `60 ms/frame` ≈ `16.7 fps`, `5.04s`**, zero-ghosting `dispose=1, no_blend=1`).
 3. `holographic_card.gif` — `460x640` themed studio-backdrop GIF (**`84` frames @ `60 ms/frame` ≈ `16.7 fps`, `5.04s`**, 256-color Median Cut + Floyd–Steinberg).
 
+Optionally, let the user tear open their newly generated card right inside the PC 3D Booster Pack Opener:
+
+```bash
+python scripts/play_pack_opener.py --workdir <workdir>
+```
+
 ## Bundled Files & References
 
-- **Scripts** (`scripts/`): `theme_packs.py`, `check_env.py`, `run_pipeline.py`, `matte_layers.py`, `build_prop_mask.py`, `prepare_assets.py`, `build_html_card.py`, `render_card.py`, `verify_outputs.py`.
+- **Scripts** (`scripts/`): `theme_packs.py`, `play_pack_opener.py`, `check_env.py`, `run_pipeline.py`, `matte_layers.py`, `build_prop_mask.py`, `prepare_assets.py`, `build_html_card.py`, `render_card.py`, `verify_outputs.py`.
 - **Assets** (`assets/`): `themes/` (theme-pack index `themes.json` + per-pack `bg.jpg` / `fg.webp`), `palettes.json`, `card_config.example.json`, `frames/{classic_sar_gold,minimal_platinum,cyber_hud_frame,full_art_glass,baroque_arch,eastern_ink,y2k_polaroid,gothic_spire}.png` (generated on first use by `scripts/generate_builtin_frames.py`); pinned deps in [requirements.txt](./requirements.txt).
 - **References** (load on demand):
   - [references/prompt-templates.md](./references/prompt-templates.md) — Route 2/3 prompt templates & cutout-vs-redraw rules.
