@@ -179,7 +179,15 @@
 
   async function loadAllCustomCards() {
     const raw = await idbGetAll();
-    return raw.map(hydrateRecord);
+    const kept = [];
+    for (const rec of raw) {
+      if (rec && rec.kind === "image_card" && /^(bg|mid|fg|map|spec)$/i.test(String(rec.name || "").trim())) {
+        try { await idbDelete(rec.id); } catch {}
+        continue;
+      }
+      kept.push(hydrateRecord(rec));
+    }
+    return kept;
   }
 
   const HOLO_PATTERN_IDS = { starburst: 0, prism_grid: 1, cosmos_waves: 2, cracked_ice: 3, diagonal_foil: 4, diamond_lattice: 5 };

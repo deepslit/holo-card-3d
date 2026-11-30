@@ -837,6 +837,17 @@
           customCards = loaded;
           lastImportedCard = loaded[loaded.length - 1];
         }
+        var st = gacha.getState();
+        var validCustom = {};
+        for (var ci = 0; ci < loaded.length; ci++) validCustom[loaded[ci].id] = true;
+        var pruned = false;
+        Object.keys(st.ownedCounts || {}).forEach(function (k) {
+          if (k.indexOf("usr_") === 0 && !validCustom[k]) {
+            delete st.ownedCounts[k];
+            pruned = true;
+          }
+        });
+        if (pruned) gacha.save();
       });
     });
     if (global.__HOLO_LOCAL_SERVER__ || /[?&]local=1\b/.test(global.location.search)) {

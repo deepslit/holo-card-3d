@@ -589,8 +589,17 @@ canvas.fx {
     0 50px 84px -18px rgba(14, 12, 30, 0.62),
     0 18px 34px -10px rgba(14, 12, 30, 0.34);
 }
-.card.pulling .pop {
-  transform: translateZ(calc(var(--cw) * 0.34)) translate3d(calc(var(--pull-x, 0) * 18px), calc(var(--pull-y, 0) * 15px - 4px), 0) scale(1.13);
+.card.pull-spring .pop {
+  transition: none !important;
+  transform:
+    translateZ(calc(var(--cw) * (0.22 + var(--pull-lift, 0) * 0.22)))
+    translate3d(calc(var(--pull-x, 0) * 64px), calc(var(--pull-y, 0) * 52px - var(--pull-lift, 0) * 8px), 0)
+    scale(calc(1.06 + var(--pull-lift, 0) * 0.14));
+}
+.card.pull-spring .pop-shadow {
+  transition: none !important;
+  transform: translate(calc(var(--sx) * -2.2px + var(--pull-x, 0) * 14px), calc(var(--sy) * -2.2px + var(--pull-y, 0) * 12px)) scale(0.84);
+  opacity: 0.72;
 }
 
 @media (pointer: coarse) {
@@ -1080,17 +1089,29 @@ canvas.fx {
 }
 .card.sar.out .sar-layer-fg { transform: translateZ(calc(var(--cw) * 0.055)); }
 .card.sar.hovered .sar-layer-fg { transform: translateZ(calc(var(--cw) * 0.095)); }
-.card.sar.pulling .sar-layer-fg {
-  transform: translateZ(calc(var(--cw) * 0.13)) translate3d(calc(var(--pull-x, 0) * 6px), calc(var(--pull-y, 0) * 5px), 0);
+.card.sar.pull-spring .sar-layer-fg {
+  transition: none !important;
+  transform:
+    translateZ(calc(var(--cw) * (0.095 + var(--pull-lift, 0) * 0.045)))
+    translate3d(calc(var(--pull-x, 0) * 10px), calc(var(--pull-y, 0) * 8px), 0);
 }
 .card.sar.out .sar-layer-mid { transform: translateZ(calc(var(--cw) * 0.145)) translateY(-2.5%) scale(1.045); }
 .card.sar.hovered .sar-layer-mid { transform: translateZ(calc(var(--cw) * 0.24)) translateY(-4.5%) scale(1.09); }
-.card.sar.pulling .sar-layer-mid {
-  transform: translateZ(calc(var(--cw) * 0.36)) translate3d(calc(var(--pull-x, 0) * 20px), calc(var(--pull-y, 0) * 16px - 10px), 0) scale(1.16);
+.card.sar.pull-spring .sar-layer-mid {
+  transition: none !important;
+  transform:
+    translateZ(calc(var(--cw) * (0.24 + var(--pull-lift, 0) * 0.22)))
+    translate3d(calc(var(--pull-x, 0) * 68px), calc(var(--pull-y, 0) * 56px - 4.5% - var(--pull-lift, 0) * 6px), 0)
+    scale(calc(1.09 + var(--pull-lift, 0) * 0.12));
 }
-.card.sar.pulling .sar-pop-shadow {
-  transform: translate3d(calc(var(--sx) * -2.2px + var(--pull-x, 0) * 10px), calc(var(--sy) * -2.2px + var(--pull-y, 0) * 8px), 0) scale(0.86);
-  opacity: 0.72;
+.card.sar.pull-spring .sar-layer-mid img {
+  animation: none;
+  filter: drop-shadow(0 18px 20px rgba(8, 10, 26, 0.42));
+}
+.card.sar.pull-spring .sar-pop-shadow {
+  transition: none !important;
+  transform: translate3d(calc(var(--sx) * -2.2px + var(--pull-x, 0) * 16px), calc(var(--sy) * -2.2px + var(--pull-y, 0) * 14px), 0) scale(0.84);
+  opacity: 0.68;
 }
 .card.sar.out .sar-layer-mid img { animation: sar-subject-float 3.2s ease-in-out infinite; }
 @keyframes sar-subject-float {
@@ -1427,7 +1448,7 @@ canvas.fx {
   transform-style: preserve-3d;
 }
 .inspect-card-stage .card { position: relative; left: 0; top: 0; margin: 0; opacity: 1; cursor: grab; }
-.inspect-card-stage .card .pop { transition: transform 0.55s var(--spring); }
+.inspect-card-stage .card .pop { transition: none; }
 .inspect-card-stage .card.hovered .pop {
   transform: translateZ(calc(var(--cw) * 0.24)) translate3d(calc(var(--pull-x, 0) * 14px), calc(var(--pull-y, 0) * 12px - 4px), 0) scale(1.07);
 }
