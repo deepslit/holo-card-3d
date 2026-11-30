@@ -260,7 +260,7 @@
 
     function applyCardVars(st) {
       const cardEl = st.el;
-      const nextZi = String(st.hovered ? 20 : st.pose.zi);
+      const nextZi = String(st.dragging ? 40 : (st.hovered ? 20 : st.pose.zi));
       if (st._lastZi !== nextZi) {
         cardEl.style.zIndex = nextZi;
         st._lastZi = nextZi;
@@ -279,10 +279,18 @@
       if (st._lastSx !== sxStr) { cardEl.style.setProperty("--sx", sxStr); st._lastSx = sxStr; }
       const syStr = (-st.rx * 0.5).toFixed(2);
       if (st._lastSy !== syStr) { cardEl.style.setProperty("--sy", syStr); st._lastSy = syStr; }
+      const pullXStr = st.pullX.toFixed(3);
+      if (st._lastPullX !== pullXStr) { cardEl.style.setProperty("--pull-x", pullXStr); st._lastPullX = pullXStr; }
+      const pullYStr = st.pullY.toFixed(3);
+      if (st._lastPullY !== pullYStr) { cardEl.style.setProperty("--pull-y", pullYStr); st._lastPullY = pullYStr; }
     }
 
     const isLite = Boolean(global.__XHS_MINITOOL__ || HoloPack.isLite) ||
       Boolean(global.matchMedia && global.matchMedia("(pointer: coarse)").matches);
+
+    function clampNum(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
 
     function stepLoop(now) {
       rafId = 0;
@@ -290,28 +298,44 @@
       lastTs = now;
       let moving = false;
 
-      const k = isLite ? 210 : 185;
-      const c = isLite ? 25 : 19;
+      const kRelease = isLite ? 210 : 175;
+      const cRelease = isLite ? 24 : 15.5;
       const thresh = isLite ? 0.15 : 0.1;
+      const velDecay = Math.pow(0.06, dt);
+      const pullStep = Math.min(1, dt * 12);
 
       for (let i = 0; i < cardStates.length; i++) {
         const st = cardStates[i];
         const pose = st.pose;
-        const tx = pose.x;
-        const ty = st.hovered ? pose.y - 12 : pose.y;
-        const tz = st.hovered ? pose.z + 138 : pose.z;
-        const trz = st.hovered ? 0 : pose.rz;
-        const trx = st.hovered ? st.targetRx : (st.gyroRx || 0);
-        const try_ = st.hovered ? st.targetRy : (st.gyroRy || 0);
-        const ts = st.hovered ? pose.s * 1.09 : pose.s;
+        const kActive = st.dragging ? 310 : kRelease;
+        const cActive = st.dragging ? 25 : cRelease;
+        const tx = st.dragging ? pose.x + st.dragDx : pose.x;
+        const ty = st.dragging ? pose.y + st.dragDy : (st.hovered ? pose.y - 12 : pose.y);
+        const tz = st.dragging ? pose.z + 210 : (st.hovered ? pose.z + 138 : pose.z);
+        const trz = st.dragging ? clampNum(st.dragVelX * 0.45, -18, 18) : (st.hovered ? 0 : pose.rz);
+        const trx = st.dragging
+          ? clampNum(st.targetRx + st.dragVelY * 0.35, -26, 26)
+          : (st.hovered ? st.targetRx : (st.gyroRx || 0));
+        const try_ = st.dragging
+          ? clampNum(st.targetRy - st.dragVelX * 0.42, -30, 30)
+          : (st.hovered ? st.targetRy : (st.gyroRy || 0));
+        const ts = st.dragging ? pose.s * 1.14 : (st.hovered ? pose.s * 1.09 : pose.s);
 
-        st.vx += ((tx - st.x) * k - st.vx * c) * dt;
-        st.vy += ((ty - st.y) * k - st.vy * c) * dt;
-        st.vz += ((tz - st.z) * k - st.vz * c) * dt;
-        st.vrx += ((trx - st.rx) * k - st.vrx * c) * dt;
-        st.vry += ((try_ - st.ry) * k - st.vry * c) * dt;
-        st.vrz += ((trz - st.rz) * k - st.vrz * c) * dt;
-        st.vs += ((ts - st.s) * k - st.vs * c) * dt;
+        if (st.dragging) {
+          st.dragVelX *= velDecay;
+          st.dragVelY *= velDecay;
+        } else {
+          st.targetPullX = 0;
+          st.targetPullY = 0;
+        }
+
+        st.vx += ((tx - st.x) * kActive - st.vx * cActive) * dt;
+        st.vy += ((ty - st.y) * kActive - st.vy * cActive) * dt;
+        st.vz += ((tz - st.z) * kActive - st.vz * cActive) * dt;
+        st.vrx += ((trx - st.rx) * kActive - st.vrx * cActive) * dt;
+        st.vry += ((try_ - st.ry) * kActive - st.vry * cActive) * dt;
+        st.vrz += ((trz - st.rz) * kActive - st.vrz * cActive) * dt;
+        st.vs += ((ts - st.s) * kActive - st.vs * cActive) * dt;
 
         st.x += st.vx * dt;
         st.y += st.vy * dt;
@@ -324,17 +348,24 @@
         st.px += (st.targetPx - st.px) * Math.min(1, dt * 14);
         st.py += (st.targetPy - st.py) * Math.min(1, dt * 14);
         st.hyp += (st.targetHyp - st.hyp) * Math.min(1, dt * 14);
+        st.pullX += (st.targetPullX - st.pullX) * pullStep;
+        st.pullY += (st.targetPullY - st.pullY) * pullStep;
 
         applyCardVars(st);
 
         if (
+          st.dragging ||
           Math.abs(tx - st.x) > thresh ||
           Math.abs(ty - st.y) > thresh ||
           Math.abs(tz - st.z) > thresh ||
           Math.abs(trx - st.rx) > 0.08 ||
           Math.abs(try_ - st.ry) > 0.08 ||
           Math.abs(st.vx) > 0.25 ||
-          Math.abs(st.vry) > 0.25
+          Math.abs(st.vy) > 0.25 ||
+          Math.abs(st.vry) > 0.25 ||
+          Math.abs(st.vrz) > 0.25 ||
+          Math.abs(st.pullX) > 0.005 ||
+          Math.abs(st.pullY) > 0.005
         ) {
           moving = true;
         }
@@ -389,6 +420,9 @@
           px: 50, py: 50, hyp: 0,
           targetPx: 50, targetPy: 50, targetHyp: 0,
           targetRx: 0, targetRy: 0,
+          dragging: false, dragDx: 0, dragDy: 0,
+          dragVelX: 0, dragVelY: 0,
+          pullX: 0, pullY: 0, targetPullX: 0, targetPullY: 0,
         };
         el.style.setProperty("--edge", card.edgeColor || "#14182a");
         el.style.setProperty("--frame", card.frameGrad || "linear-gradient(165deg,#f6f4ed,#e9e4d7)");
@@ -399,6 +433,10 @@
         cardStates.push(st);
 
         let cardRect = null;
+        let downX = 0, downY = 0, lastX = 0, lastY = 0;
+        let dragMoved = false;
+        let suppressClickUntil = 0;
+
         el.addEventListener("pointerenter", () => {
           cardRect = el.getBoundingClientRect();
           st.hovered = true;
@@ -407,7 +445,54 @@
           ensureLoop();
         });
 
+        el.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          e.preventDefault();
+          cardRect = el.getBoundingClientRect();
+          try { el.setPointerCapture(e.pointerId); } catch {}
+          st.dragging = true;
+          st.hovered = true;
+          dragMoved = false;
+          downX = e.clientX;
+          downY = e.clientY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          st.dragDx = 0;
+          st.dragDy = 0;
+          st.dragVelX = 0;
+          st.dragVelY = 0;
+          el.classList.add("hovered", "dragging", "pulling");
+          HoloPack.audio.playHover(card.rarity);
+          ensureLoop();
+        });
+
         el.addEventListener("pointermove", (e) => {
+          if (st.dragging) {
+            const dx = e.clientX - downX;
+            const dy = e.clientY - downY;
+            if (Math.hypot(dx, dy) > 7) dragMoved = true;
+            const maxX = Math.max(120, Math.round(global.innerWidth * 0.42));
+            const maxY = Math.max(100, Math.round(global.innerHeight * 0.38));
+            st.dragDx = clampNum(dx, -maxX, maxX);
+            st.dragDy = clampNum(dy, -maxY, maxY);
+            const stepX = clampNum(e.clientX - lastX, -48, 48);
+            const stepY = clampNum(e.clientY - lastY, -48, 48);
+            st.dragVelX = st.dragVelX * 0.45 + stepX * 0.55;
+            st.dragVelY = st.dragVelY * 0.45 + stepY * 0.55;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            st.targetPullX = clampNum(dx / 130 + st.dragVelX * 0.02, -1.25, 1.25);
+            st.targetPullY = clampNum(dy / 130 + st.dragVelY * 0.02, -1.25, 1.25);
+            const nx = clampNum(dx / 180, -1, 1);
+            const ny = clampNum(dy / 180, -1, 1);
+            st.targetRy = nx * 22;
+            st.targetRx = -ny * 18;
+            st.targetPx = 50 + nx * 46;
+            st.targetPy = 50 + ny * 46;
+            st.targetHyp = 1;
+            ensureLoop();
+            return;
+          }
           const rect = cardRect && cardRect.width ? cardRect : (cardRect = el.getBoundingClientRect());
           const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1));
           const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1));
@@ -420,7 +505,27 @@
           ensureLoop();
         });
 
+        function endCardDrag(e) {
+          if (!st.dragging) return;
+          try { if (e && e.pointerId !== undefined) el.releasePointerCapture(e.pointerId); } catch {}
+          st.dragging = false;
+          el.classList.remove("dragging", "pulling");
+          st.vx = clampNum(st.dragVelX * 22, -900, 900);
+          st.vy = clampNum(st.dragVelY * 22, -900, 900);
+          st.dragDx = 0;
+          st.dragDy = 0;
+          st.dragVelX = 0;
+          st.dragVelY = 0;
+          st.targetPullX = 0;
+          st.targetPullY = 0;
+          if (dragMoved) suppressClickUntil = Date.now() + 280;
+          ensureLoop();
+        }
+        el.addEventListener("pointerup", endCardDrag);
+        el.addEventListener("pointercancel", endCardDrag);
+
         el.addEventListener("pointerleave", () => {
+          if (st.dragging) return;
           st.hovered = false;
           el.classList.remove("hovered");
           st.targetRx = 0;
@@ -431,7 +536,10 @@
           ensureLoop();
         });
 
-        el.addEventListener("click", () => openInspector(idx));
+        el.addEventListener("click", () => {
+          if (Date.now() < suppressClickUntil) return;
+          openInspector(idx);
+        });
         el.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();

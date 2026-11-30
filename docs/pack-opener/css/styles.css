@@ -541,7 +541,8 @@ canvas.fx {
   border-radius: calc(var(--cw) * 0.048);
   transform-style: preserve-3d;
   pointer-events: auto;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   opacity: 0;
   --px: 50;
   --py: 50;
@@ -579,6 +580,17 @@ canvas.fx {
   box-shadow:
     0 38px 58px -16px rgba(18, 15, 36, 0.52),
     0 14px 24px -10px rgba(18, 15, 36, 0.28);
+}
+.card.dragging {
+  cursor: grabbing;
+}
+.card.dragging .slab.s4 {
+  box-shadow:
+    0 50px 84px -18px rgba(14, 12, 30, 0.62),
+    0 18px 34px -10px rgba(14, 12, 30, 0.34);
+}
+.card.pulling .pop {
+  transform: translateZ(calc(var(--cw) * 0.34)) translate3d(calc(var(--pull-x, 0) * 18px), calc(var(--pull-y, 0) * 15px - 4px), 0) scale(1.13);
 }
 
 @media (pointer: coarse) {
@@ -991,6 +1003,12 @@ canvas.fx {
     0 0 40px rgba(255, 222, 136, 0.65),
     0 0 72px rgba(130, 190, 255, 0.34);
 }
+.card.sar.dragging .slab.s4 {
+  box-shadow:
+    0 52px 92px -16px rgba(14, 10, 32, 0.72),
+    0 0 48px rgba(255, 224, 142, 0.72),
+    0 0 88px rgba(130, 195, 255, 0.42);
+}
 
 .card.sar .face { background: #0d101b; color: #ffffff; }
 .card.sar.sar-arrive .face {
@@ -1062,8 +1080,18 @@ canvas.fx {
 }
 .card.sar.out .sar-layer-fg { transform: translateZ(calc(var(--cw) * 0.055)); }
 .card.sar.hovered .sar-layer-fg { transform: translateZ(calc(var(--cw) * 0.095)); }
+.card.sar.pulling .sar-layer-fg {
+  transform: translateZ(calc(var(--cw) * 0.13)) translate3d(calc(var(--pull-x, 0) * 6px), calc(var(--pull-y, 0) * 5px), 0);
+}
 .card.sar.out .sar-layer-mid { transform: translateZ(calc(var(--cw) * 0.145)) translateY(-2.5%) scale(1.045); }
 .card.sar.hovered .sar-layer-mid { transform: translateZ(calc(var(--cw) * 0.24)) translateY(-4.5%) scale(1.09); }
+.card.sar.pulling .sar-layer-mid {
+  transform: translateZ(calc(var(--cw) * 0.36)) translate3d(calc(var(--pull-x, 0) * 20px), calc(var(--pull-y, 0) * 16px - 10px), 0) scale(1.16);
+}
+.card.sar.pulling .sar-pop-shadow {
+  transform: translate3d(calc(var(--sx) * -2.2px + var(--pull-x, 0) * 10px), calc(var(--sy) * -2.2px + var(--pull-y, 0) * 8px), 0) scale(0.86);
+  opacity: 0.72;
+}
 .card.sar.out .sar-layer-mid img { animation: sar-subject-float 3.2s ease-in-out infinite; }
 @keyframes sar-subject-float {
   0%, 100% { transform: translate3d(0px, 0px, 0px); }
