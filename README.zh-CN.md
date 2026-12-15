@@ -4,7 +4,7 @@
 
 **把任意立绘或照片一键做成 `60 fps` 3D 全息流麻收藏卡 —— 再亲手塞进 3D 锡箔盲盒卡包里撕开把玩。**
 
-[![Version](https://img.shields.io/badge/release-v2.5%20Pack%20Opener-111827?style=flat-square)](https://github.com/deepslit/holo-card-3d)
+[![Version](https://img.shields.io/badge/skill-v2.6%20Legendary-111827?style=flat-square)](https://github.com/deepslit/holo-card-3d)
 [![在线试玩](https://img.shields.io/badge/在线试玩-3D%20全息拆卡模拟器-f59e0b?style=flat-square)](https://deepslit.github.io/holo-card-3d/pack-opener/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square)](LICENSE)
 [![Renderer](https://img.shields.io/badge/renderer-离线%20WebGL2%20%2B%20WebGL1-059669?style=flat-square)](#%EF%B8%8F-展柜级-web-交互界面与离线-gpu-导出工坊)
@@ -135,6 +135,28 @@ python scripts/play_pack_opener.py --workdir ./my_card
 ```
 
 ---
+
+## 典藏档 · Nano Banana 3 分层与 360° 翻面
+
+![深海圣女、赛博猫娘与向日葵典藏卡正反面](docs/showcase/legendary.jpg)
+
+在 `card_config.json` 添加 `"scene_tier": "legendary"` 即可启用。横拖可完整旋转，点翻面按钮或按 **F** 看卡背，双击回正。可放入自己的 `01_raw_layers/back.png`，缺省使用程序化全息纹章。WebP 和 GIF 保留正面巡航。
+
+可选用 [Nano Banana 3 拆层与导入](references/banana3.md) 将完整原画拆成补全背景、远景、人物、近景道具。近景能越过卡框、投下动态阴影，环绕光点会从人物背后穿过。默认标准档和纯本地流程仍可用。
+
+**B3 有两种可选接入方式**。已有 Flow 登录环境可用 `gflow`，需要脚本自动化可用 `api`，通过环境变量 `GEMINI_API_KEY` 读取密钥。以下两行任选一行，默认仅在本地预览请求。加上 `--execute` 才会把原画传给 Google 并可能消耗额度。
+
+```bash
+python scripts/banana3.py split front.png --provider gflow --out split --prompt "Empty city, full character, skateboard"
+python scripts/banana3.py split front.png --provider api --out split --prompt "Empty city, full character, skateboard"
+```
+
+检查 `split/preview.jpg`。如果顺序为背景、人物、滑板，就运行下面的导入命令。已有图层可以直接导入。需要用浏览器时给 gflow 加 `--web`，人物被遮挡时可按[单层修复说明](references/banana3.md#inspect-and-deliver)补全。
+
+```bash
+python scripts/import_banana3.py --workdir demo --split split --roles bg mid near --legendary
+python scripts/run_pipeline.py --workdir demo --stage all --auto-depth
+```
 
 ## ✨ 核心特性与交付规格
 

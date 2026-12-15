@@ -84,6 +84,40 @@ def sample_bilinear(img: np.ndarray, u: np.ndarray, v: np.ndarray, border_mode=c
     return cv2.remap(img, map_x, map_y, interpolation=cv2.INTER_LINEAR, borderMode=border_mode)
 
 
+def near_uv(u, v, settings, phase):
+    """Inverse pendulum rotation in card space (3:4), two swings per orbit."""
+    x, y = settings["pivot_uv"]
+    v = v + settings.get("lift", 0.0) * math.sin(phase)
+    theta = math.radians(settings["swing_deg"]) * math.sin(2.0 * phase)
+    c, s = math.cos(theta), math.sin(theta)
+    return (x + c * (u - x) + s * (v - y) * CH / CW,
+            y - s * (u - x) * CW / CH + c * (v - y))
+
+
+def orbit_lights(rgb, opacity, phase, rotation, hover, crop_x, crop_y, palette):
+    """Short luminous trails on an inclined orbit. The subject occludes the far arc."""
+    for i in range(12):
+        a = phase + i * math.tau / 12
+        color = np.array(palette["part1" if i % 2 else "part2"], np.float32)
+        for j in range(5):
+            t = a - j * 0.032
+            z = 0.135 * math.sin(t)
+            local = np.array([0.445 * math.cos(t), 0.11 + 0.21 * math.sin(t) - 0.19 * math.cos(t), z])
+            x, y, depth = rotation @ (local * CW)
+            scale = D_CAM / (D_CAM - depth)
+            px = x * scale + W / 2 - crop_x
+            py = (y + hover) * scale + H / 2 - crop_y
+            x0, y0 = max(0, int(px)-20), max(0, int(py)-20)
+            x1, y1 = min(rgb.shape[1], int(px)+21), min(rgb.shape[0], int(py)+21)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            yy, xx = np.ogrid[y0:y1, x0:x1]
+            r2 = ((xx-px)**2 + (yy-py)**2) / CW**2
+            glow = (np.exp(-r2/0.00003) + 0.20*np.exp(-r2/0.00036)) * math.exp(-0.7*j)
+            glow *= 1 - opacity[y0:y1,x0:x1] * np.clip((0.06-z)/0.08, 0, 1)
+            rgb[y0:y1,x0:x1] += glow[..., None] * color
+
+
 def spectral_rainbow(phase: np.ndarray) -> np.ndarray:
     p = phase * (2.0 * math.pi)
     r = 0.5 + 0.5 * np.cos(p + 0.0)
@@ -454,6 +488,13 @@ def _init_worker(proc_dir_str: str, num_frames: int):
     depth_raw = np.array(Image.open(proc_dir / "depth_extrapolated.png").convert("L").resize((AW, AH), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
     masks_raw = np.array(Image.open(proc_dir / "masks_rgba.png").convert("RGBA").resize((AW, AH), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
 
+    for name in ("near", "far"):
+        layer = None
+        if meta.get(name):
+            with Image.open(proc_dir / f"master_{name}.png") as im:
+                layer = np.array(im.resize((AW, AH), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+            layer[..., :3] *= layer[..., 3:4]  # filter in premultiplied space
+        _CTX[name + "_raw"] = layer
     bg_dof = cv2.GaussianBlur(bg_raw, (5, 5), 0.85)
     fg_dof = premult_blur(fg_raw, sigma=0.55)
     depth_alpha_pack = np.dstack([depth_raw, mid_raw[..., 3]]).astype(np.float32)
@@ -561,7 +602,8 @@ def render_single_frame(f_idx: int):
     ice_map = _CTX.get("ice_map")
 
     astro_cx, astro_cy = meta["astrolabe_center"]
-    z_back = -0.082 * CW
+    legendary = meta.get("scene_tier") == "legendary"
+    z_back = (-0.135 if legendary else -0.082) * CW
     z_sand1 = -0.058 * CW
     z_sand2 = -0.036 * CW
     z_mid_base = -0.012 * CW
@@ -673,6 +715,9 @@ def render_single_frame(f_idx: int):
     ub_os = np.clip(0.5 + (ub - 0.5) / 1.07, 0.0, 1.0)
     vb_os = np.clip(0.5 + (vb - 0.5) / 1.07, 0.0, 1.0)
     bg_col = sample_bilinear(bg_dof, ub_os, vb_os, border_mode=cv2.BORDER_REPLICATE)
+    if _CTX["far_raw"] is not None:
+        far = sample_bilinear(_CTX["far_raw"], *plane_uv(-0.055 * CW), border_mode=cv2.BORDER_REPLICATE)
+        bg_col = bg_col * (1.0 - far[..., 3:4]) + far[..., :3]
     r_holo_mask = sample_bilinear(masks_raw[..., 0], ub_os, vb_os, border_mode=cv2.BORDER_REPLICATE)
 
     h_vec_bg = light_dir + np.array([0.0, 0.0, 1.0], dtype=np.float32)
@@ -857,6 +902,20 @@ def render_single_frame(f_idx: int):
     m_lit = np.where(m_lit > 0.85, 0.85 + m_ex / (1.0 + 1.4 * m_ex), m_lit)
     card_rgb = bg_with_sand * (1.0 - m_a[..., None]) + np.clip(m_lit, 0.0, 1.0) * m_a[..., None]
 
+    if legendary:
+        orbit_lights(card_rgb, m_a, ang, R, hover_y, x0_c, y0_c, pal)
+    if _CTX["near_raw"] is not None:
+        near = meta["near"]
+        un, vn = plane_uv(near["depth"] * CW)
+        un, vn = near_uv(un, vn, near, ang)
+        obj = sample_bilinear(_CTX["near_raw"], un, vn)
+        if legendary:
+            shadow = cv2.GaussianBlur(sample_bilinear(_CTX["near_raw"][..., 3],
+                un + light_loc[0]*0.042, vn + light_loc[1]*0.032), (0, 0), 5)
+            card_rgb *= 1 - 0.34 * shadow[..., None]
+        else:
+            card_rgb = card_rgb * (1.0 - obj[..., 3:4]) + obj[..., :3]
+
     # 4. Foreground Embossed Baroque Frame (flush 3 slices: 0.005..0.012*CW)
     uf_sh, vf_sh = plane_uv(z_fg_base)
     fg_shadow_a = cv2.GaussianBlur(sample_bilinear(fg_dof[..., 3], uf_sh + light_loc[0] * 0.018, vf_sh + light_loc[1] * 0.018), (11, 11), 3.0)
@@ -893,6 +952,9 @@ def render_single_frame(f_idx: int):
         bo_sh = sample_bilinear(_CTX["breakout_shadow"], ug_b + light_loc[0] * 0.014, vg_b + light_loc[1] * 0.014, border_mode=cv2.BORDER_CONSTANT)
         card_rgb *= 1.0 - 0.34 * (bo_sh * fg_acc_a * (1.0 - bo_a))[..., None]
         card_rgb = card_rgb * (1.0 - bo_a[..., None]) + np.clip(m_lit, 0.0, 1.0) * bo_a[..., None]
+
+    if legendary and _CTX["near_raw"] is not None:
+        card_rgb = card_rgb * (1.0 - obj[..., 3:4]) + obj[..., :3]
 
     # 5. Post-Composite Surface Lamination & Craft Coat + Diagonal Glass Sweep (face-protected!)
     ug, vg = plane_uv(0.0)

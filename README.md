@@ -4,7 +4,7 @@
 
 **Turn any illustration or photo into a `60 fps` 3D holographic quicksand collector card — and rip it open inside a tactile 3D booster pack.**
 
-[![Version](https://img.shields.io/badge/release-v2.5%20Pack%20Opener-111827?style=flat-square)](https://github.com/deepslit/holo-card-3d)
+[![Version](https://img.shields.io/badge/skill-v2.6%20Legendary-111827?style=flat-square)](https://github.com/deepslit/holo-card-3d)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Play%20Pack%20Opener-f59e0b?style=flat-square)](https://deepslit.github.io/holo-card-3d/pack-opener/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square)](LICENSE)
 [![Renderer](https://img.shields.io/badge/renderer-Offline%20WebGL2%20%2B%20WebGL1-059669?style=flat-square)](#interactive-museum-vitrine-web-ui--offline-gpu-studio)
@@ -135,6 +135,28 @@ python scripts/play_pack_opener.py --workdir ./my_card
 ```
 
 ---
+
+## Legendary tier · Nano Banana 3 layers and 360° flip
+
+![Three Legendary cards and their matching illustrated backs](docs/showcase/legendary.jpg)
+
+Set `"scene_tier": "legendary"` in `card_config.json`. Drag horizontally to rotate, click Flip or press **F** for the reverse, and double-click to reset. Add `01_raw_layers/back.png` for custom art or use the procedural foil emblem. WebP and GIF keep the front orbit.
+
+The optional [Nano Banana 3 workflow](references/banana3.md) imports a clean background, distant scenery, relief subject and floating prop. Orbiting lights pass behind the subject. The near object casts a moving shadow and can overlap the rim. Standard remains the default and both tiers work offline.
+
+**Choose one optional B3 provider.** Use a signed-in `gflow` CLI or the Gemini API with `GEMINI_API_KEY` in the environment. Each command previews the plan locally. Add `--execute` to one command to send the art to Google and use provider quota.
+
+```bash
+python scripts/banana3.py split front.png --provider gflow --out split --prompt "Empty city, full character, skateboard"
+python scripts/banana3.py split front.png --provider api --out split --prompt "Empty city, full character, skateboard"
+```
+
+Check `split/preview.jpg`. For background, character and skateboard in that order, import as shown below. Existing exports can start here. Use `--web` for a visible gflow browser. See [cutout repair](references/banana3.md#inspect-and-deliver) for occluded limbs and props.
+
+```bash
+python scripts/import_banana3.py --workdir demo --split split --roles bg mid near --legendary
+python scripts/run_pipeline.py --workdir demo --stage all --auto-depth
+```
 
 ## ✨ Why `holo-card-3d`?
 

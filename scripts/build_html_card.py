@@ -427,6 +427,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .holo-val { display: none; }
     .hint-pill { bottom: 68px; font-size: 10.5px; }
   }
+  @media (max-width: 680px) {
+    .controls { overflow-x: auto; scrollbar-width: none; }
+    #bgLabel, #qualLabel, .holo-ctrl svg { display: none; }
+    .controls .btn { padding-inline: 6px; }
+  }
 </style>
 </head>
 <body>
@@ -518,6 +523,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(-24 12 12)"/><circle cx="12" cy="12" r="2.2"/></svg>
     <span class="lbl-hide-sm" id="orbitLbl">巡航</span>
   </button>
+  <button class="btn icon-only" id="btnFlip" style="display:none" title="翻面 (F)" aria-label="翻面">
+    <svg viewBox="0 0 24 24"><path d="M12 3v18M9 5 2 8v8l7 3ZM15 5l7 3v8l-7 3Z"/></svg>
+  </button>
   <button class="btn icon-only" id="btnReset" title="归零 0° (双击画布)" aria-label="归零角度">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
   </button>
@@ -605,6 +613,14 @@ uniform vec4 u_faceLock;
 
 uniform sampler2D u_bg;
 uniform sampler2D u_mid;
+uniform sampler2D u_nearTex;
+uniform sampler2D u_backTex;
+uniform sampler2D u_farTex;
+uniform int u_farOn;
+uniform int u_tier; // 0 classic, 1 procedural reverse, 2 illustrated reverse
+uniform vec4 u_nearInfo; // pivot UV, depth in card widths, swing in radians
+uniform float u_lift;
+uniform vec4 u_orbit[12]; // projected center, occlusion, heading
 uniform sampler2D u_fg;
 uniform sampler2D u_depthNorm;
 uniform sampler2D u_aux;
@@ -638,6 +654,8 @@ vec3 spectral(float phase) {
 }
 
 vec2 planeUV(float zPlane, vec3 oLoc, vec3 dLoc, float cw, float ch) {
+  // Limit the relief displacement when viewing the print almost edge-on.
+  if (u_tier != 0) zPlane *= smoothstep(0.0, 0.78, abs(oLoc.z) / u_dCam);
   float tp = (zPlane - oLoc.z) / (abs(dLoc.z) < 1e-4 ? -1e-4 : dLoc.z);
   vec2 p = oLoc.xy + tp * dLoc.xy;
   float comp = u_dCam / (u_dCam - zPlane);
@@ -910,6 +928,15 @@ void main() {
     vec3 dCam = normalize(vec3(pxBase.x, pxBase.y, -u_dCam));
     vec3 oLoc = u_RT * vec3(0.0, -u_hoverY, u_dCam);
     vec3 dLoc = u_RT * dCam;
+    bool reverseSide = u_tier != 0 && oLoc.z < 0.0;
+    if (reverseSide) {
+      oLoc.xz *= -1.0;
+      dLoc.xz *= -1.0;
+      lightLoc.xz *= -1.0;
+    }
+    float matThick = u_materialPreset == 1 ? 1.85 : (u_materialPreset == 3 ? 1.14 : 1.0);
+    float thickness = 0.036 * cw * matThick;
+    if (u_tier != 0) oLoc.z -= thickness * 0.5;
     float invDlz = 1.0 / (abs(dLoc.z) < 1e-4 ? -1e-4 : dLoc.z);
 
     float t0 = -oLoc.z * invDlz;
@@ -917,9 +944,9 @@ void main() {
     float sd0 = sdRoundedBox(p0, vec2(0.5 * cw, 0.5 * ch), cornerR);
     float aaW = max(1.1, cw / 450.0);
     float frontMask = 1.0 - smoothstep(-aaW, aaW, sd0);
+    if (u_tier != 0 && (oLoc.z <= 0.0 || dLoc.z >= 0.0)) frontMask = 0.0;
 
     // Material preset parameters (0:SAR, 1:Acrylic, 2:CrackedIce, 3:EtchedFoil, 4:MatteVelvet, 5:CleanTCG)
-    float matThick = u_materialPreset == 1 ? 1.85 : (u_materialPreset == 3 ? 1.14 : 1.0);
     float matHolo = u_materialPreset == 1 ? 0.32 : (u_materialPreset == 2 ? 0.85 : (u_materialPreset == 3 ? 0.65 : (u_materialPreset == 4 ? 0.0 : (u_materialPreset == 5 ? 1.45 : 1.0))));
     float matSand = u_materialPreset == 0 ? 1.0 : (u_materialPreset == 1 ? 0.78 : (u_materialPreset == 2 ? 0.15 : 0.0));
     float matSeq  = u_materialPreset == 0 ? 1.0 : (u_materialPreset == 1 ? 1.85 : (u_materialPreset == 2 ? 0.30 : 0.0));
@@ -949,8 +976,29 @@ void main() {
 
     float edgeAlpha = 0.0;
     vec3 edgeCol = vec3(0.0);
-    if (frontMask < 0.995) {
-      float thickness = 0.036 * cw * matThick;
+    if (u_tier != 0 && frontMask < 0.995) {
+      // Continuous rounded slab, including rays parallel to the face at 90 degrees.
+      vec3 ro = oLoc + vec3(0.0, 0.0, thickness * 0.5);
+      vec3 span = vec3(cw, ch, thickness) * 0.5;
+      vec3 inv = mix(vec3(1e6), 1.0 / dLoc, greaterThan(abs(dLoc), vec3(1e-6)));
+      vec3 t1 = (-span - ro) * inv, t2 = (span - ro) * inv;
+      vec3 lo = min(t1,t2), hi = max(t1,t2);
+      float enter = max(lo.x,max(lo.y,lo.z)), leave = min(hi.x,min(hi.y,hi.z));
+      if (enter <= leave) {
+        vec3 hit = ro + enter * dLoc;
+        for (int k=0; k<8; k++) {
+          float dist = sdRoundedBox(hit.xy, span.xy, cornerR);
+          if (dist < 0.2 || enter > leave) break;
+          enter += dist;
+          hit = ro + enter * dLoc;
+        }
+        edgeAlpha = 1.0 - smoothstep(0.0, aaW, max(enter - leave, sdRoundedBox(hit.xy, span.xy, cornerR)));
+        float z = abs(hit.z) / thickness;
+        float trim = smoothstep(0.30, 0.37, z) + 0.45 * exp(-z*z*900.0);
+        float shine = pow(0.5+0.5*cos(hit.y/cw*5.0 + u_time*2.0), 6.0);
+        edgeCol = mix(u_edgeBase*0.42, u_edgeSpec, trim*0.8) + u_metalTint*(0.12+0.46*shine);
+      }
+    } else if (frontMask < 0.995) {
       float tb = (-thickness - oLoc.z) * invDlz;
       float sdb = sdRoundedBox(oLoc.xy + tb * dLoc.xy, vec2(0.5 * cw, 0.5 * ch), cornerR);
       if (sdb <= aaW || sd0 <= aaW + thickness * 0.65) {
@@ -986,7 +1034,22 @@ void main() {
     }
 
     vec3 cardCol = vec3(0.0);
-    if (frontMask > 0.004) {
+    if (frontMask > 0.004 && reverseSide) {
+      vec2 uv = 0.5 + p0 / vec2(cw,ch);
+      vec2 q = p0 / cw;
+      float r = length(q), a = atan(q.y,q.x);
+      float sweep = exp(-65.0*pow(abs(q.x + 0.53*q.y - 0.6*sin(u_time) - lightLoc.x*0.45),2.0));
+      float spokes = 0.5 + 0.5*cos(12.0*a+u_time*2.0);
+      float line = abs(r-0.28-0.042*cos(12.0*a));
+      float crest = exp(-320.0*line) + exp(-300.0*abs(r-0.36))
+                  + exp(-200.0*abs(r-0.13-0.09*cos(4.0*a)))
+                  + exp(-abs(sd0/cw+0.035)*400.0);
+      vec3 ink = u_auraCol*0.13 + u_metalTint*(crest + 0.12*spokes);
+      if (u_tier == 2) ink = texture(u_backTex, uv).rgb;
+      float gold = smoothstep(0.24,0.85,max(ink.r,ink.g));
+      cardCol = ink * (0.90 + 0.22*lightLoc.z)
+              + (0.09+0.55*gold)*u_holoGain*(sweep*u_edgeSpec + 0.42*spokes*spectral(2.4*r+0.3*lightLoc.x));
+    } else if (frontMask > 0.004) {
       vec3 vLoc = -dLoc;
       vec3 hLoc = normalize(vLoc + lightLoc);
       vec2 ug = planeUV(0.0, oLoc, dLoc, cw, ch);
@@ -1136,9 +1199,14 @@ void main() {
       // FRONT-TO-BACK 3: Deep Background + Holo + Quicksand
       vec3 bgWithSand = vec3(0.0);
       if (fgAccA < 0.99 && mA < 0.985) {
-        vec2 ub = planeUV(-0.082 * cw, oLoc, dLoc, cw, ch);
+        vec2 ub = planeUV((u_tier != 0 ? -0.135 : -0.082) * cw, oLoc, dLoc, cw, ch);
         vec2 ubOs = clamp(vec2(0.5) + (ub - 0.5) / 1.07, 0.0, 1.0);
         vec3 bgCol = texture(u_bg, ubOs).rgb;
+        if (u_farOn == 1) {
+          vec2 uf = planeUV(-0.055*cw, oLoc, dLoc, cw, ch);
+          vec4 farObj = texture(u_farTex, clamp(uf, 0.0, 1.0));
+          bgCol = bgCol * (1.0-farObj.a) + farObj.rgb;
+        }
         float rHoloMask = texture(u_aux, ubOs).r;
 
         float tiltShift = 0.016 * u_yaw + 0.012 * u_pitch;
@@ -1194,6 +1262,43 @@ void main() {
       }
 
       cardCol = mix(bgWithSand, clamp(mLit, 0.0, 1.0), mA);
+      if (u_tier != 0) {
+        for (int i=0; i<12; ++i) {
+          vec4 light = u_orbit[i];
+          vec2 dp = (pxBase - light.xy) / cw;
+          if (dot(dp, dp) > 0.011) continue;
+          vec2 dir = vec2(cos(light.w), sin(light.w));
+          float glow = 0.0;
+          for (int j=0; j<5; ++j) {
+            vec2 offset = dp + dir * (0.012 * float(j));
+            float r2 = dot(offset,offset);
+            glow += (exp(-r2/0.00003) + 0.20*exp(-r2/0.00036)) * exp(-0.7*float(j));
+          }
+          cardCol += glow * (1.0-mA*light.z) * (i%2==1 ? u_partCol1 : u_partCol2);
+        }
+      }
+      vec4 obj = vec4(0.0);
+      if (u_nearInfo.z > 0.0) {
+        vec2 pivot = u_nearInfo.xy;
+        vec2 delta = (planeUV(u_nearInfo.z * cw, oLoc, dLoc, cw, ch) - pivot) * vec2(cw, ch);
+        delta.y += u_lift * sin(u_time) * ch;
+        float theta = u_nearInfo.w * sin(2.0 * u_time);
+        float c = cos(theta), s = sin(theta);
+        vec2 uv = pivot + mat2(c, -s, s, c) * delta / vec2(cw, ch);
+        if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+          obj = texture(u_nearTex, uv);
+          if (u_tier == 0) cardCol = cardCol * (1.0 - obj.a) + obj.rgb;
+          else {
+            vec2 sh = uv + lightLoc.xy * vec2(0.042,0.032);
+            float shadow = 0.0;
+            for (int j=0; j<5; ++j) {
+              float a = float(j)*1.256637;
+              shadow += texture(u_nearTex, sh+vec2(cos(a),sin(a))*0.009).a;
+            }
+            cardCol *= 1.0-0.068*shadow;
+          }
+        }
+      }
       cardCol = mix(cardCol, fgAccCol, fgAccA);
       if (u_breakoutOn == 1) {
         // Break-the-frame: masked parts of the subject go OVER the frame, with a soft contact shadow.
@@ -1203,6 +1308,7 @@ void main() {
         cardCol = mix(cardCol, clamp(mLit, 0.0, 1.0), mA * boM);
       }
 
+      if (u_tier != 0) cardCol = cardCol * (1.0 - obj.a) + obj.rgb;
       // Post-composite Surface Lamination & Craft Coat (strictly face-protected via u_faceLock!)
       vec2 ugC = clamp(ug, 0.0, 1.0);
       vec2 fCenC = 0.5 * (u_faceLock.xy + u_faceLock.zw);
@@ -1271,7 +1377,7 @@ void main() {
     if (totalCardA > 0.005) {
       float sweepU = 0.62 + 0.78 * sin(u_time);
       for (int i = 0; i < 16; i++) {
-        if (i >= u_glintCount) break;
+        if ((u_tier != 0 && u_R[2].z < 0.12) || i >= u_glintCount) break;
         vec4 g = u_glints[i];
         float zg = g.w < 0.0 ? -0.082 * cw : (g.w > 0.5 ? 0.012 * cw : 0.016 * cw);
         float compG = (u_dCam - zg) / u_dCam;
@@ -1300,7 +1406,7 @@ void main() {
       canvasCol = mix(canvasCol, trCardCol, totalCardA);
 
       // Single Hairline Prop Tip Ring & Delicate Cross Flare (cyc 0.43..0.65)
-      if (u_propEnabled == 1) {
+      if (!reverseSide && u_propEnabled == 1) {
         float fLife = (cyc - 0.43) / 0.22;
         if (fLife > 0.0 && fLife < 1.0) {
           float zf = 0.018 * cw;
@@ -1337,7 +1443,7 @@ void main() {
 
   vec3 trMotifRgb = vec3(0.0);
   float trMotifA = 0.0;
-  if (u_motifKind >= 0) {
+  if (u_motifKind >= 0 && (u_tier == 0 || u_R[2].z > 0.15)) {
     for (int fp = 0; fp < 4; fp++) {
       float ffp = float(fp);
       float isBubble = (u_motifKind == 0 && fp >= 2) ? 1.0 : 0.0;
@@ -1451,7 +1557,7 @@ async function init() {
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
-  async function loadTex(uri, unit) {
+  async function loadTex(uri, unit, premultiply = false) {
     const img = new Image();
     img.src = uri;
     await img.decode();
@@ -1459,7 +1565,9 @@ async function init() {
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1475,9 +1583,25 @@ async function init() {
     loadTex(ASSETS.aux, 4),
     loadTex(ASSETS.fgBevel, 5),
     loadTex(ASSETS.propMask, 6),
+    ASSETS.near && loadTex(ASSETS.near, 8, true), // unit 7 belongs to the export FBO
+    ASSETS.back && loadTex(ASSETS.back, 9),
+    ASSETS.far && loadTex(ASSETS.far, 10, true),
   ]);
 
   gl.useProgram(prog);
+  const legendary = META.scene_tier === "legendary";
+  gl.uniform1i(gl.getUniformLocation(prog, "u_tier"), legendary ? (ASSETS.back ? 2 : 1) : 0);
+  if (ASSETS.back) gl.uniform1i(gl.getUniformLocation(prog, "u_backTex"), 9);
+  if (ASSETS.far) {
+    gl.uniform1i(gl.getUniformLocation(prog, "u_farTex"), 10);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_farOn"), 1);
+  }
+  if (ASSETS.near) {
+    const n = META.near;
+    gl.uniform1f(gl.getUniformLocation(prog, "u_lift"), n.lift || 0);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_nearTex"), 8);
+    gl.uniform4f(gl.getUniformLocation(prog, "u_nearInfo"), ...n.pivot_uv, n.depth, n.swing_deg * Math.PI / 180);
+  }
   ["u_bg","u_mid","u_fg","u_depthNorm","u_aux","u_fgBevel","u_propMask"].forEach((name, i) => {
     gl.uniform1i(gl.getUniformLocation(prog, name), i);
   });
@@ -1526,6 +1650,7 @@ async function init() {
   let holoGain = 1.05;
   let targetYaw = 0, targetPitch = 0;
   let curYaw = 0, curPitch = 0;
+  let faceAngle = 0, drag = null, flipping = false;
   let manualHold = false;
   let forcedPose = null;
   let timeAcc = 0;
@@ -1615,20 +1740,40 @@ async function init() {
   const fb = META.face_box || [0.40, 0.20, 0.60, 0.35];
   gl.uniform4f(loc.u_faceLock, fb[0], fb[1], fb[2], fb[3]);
 
+  const orbitData = new Float32Array(48);
+  const orbitLoc = gl.getUniformLocation(prog, "u_orbit[0]");
+  function uploadOrbit(phase, cw, hover) {
+    if (!legendary) return;
+    for (let i=0; i<12; i++) {
+      const t = phase + i*Math.PI/6;
+      const s = Math.sin(t), c = Math.cos(t), z = 0.135*s;
+      const x = 0.445*c, y = 0.11+0.21*s-0.19*c;
+      const scale = 3.8*cw / (3.8 - matR[2]*x - matR[5]*y - matR[8]*z);
+      const dx = -0.445*s, dy = 0.21*c+0.19*s, dz = 0.135*c;
+      orbitData[4*i] = (matR[0]*x+matR[3]*y+matR[6]*z)*scale;
+      orbitData[4*i+1] = (matR[1]*x+matR[4]*y+matR[7]*z+hover/cw)*scale;
+      orbitData[4*i+2] = Math.min(1,Math.max(0,(0.06-z)/0.08));
+      orbitData[4*i+3] = Math.atan2(matR[1]*dx+matR[4]*dy+matR[7]*dz, matR[0]*dx+matR[3]*dy+matR[6]*dz);
+    }
+    gl.uniform4fv(orbitLoc, orbitData);
+  }
+
   function drawNow() {
-    const yawNorm = Math.max(-1.0, Math.min(1.0, curYaw / 24.0));
+    const localYaw = legendary ? Math.asin(Math.sin(curYaw * Math.PI / 180)) * 180 / Math.PI : curYaw;
+    const yawNorm = Math.max(-1.0, Math.min(1.0, localYaw / 24.0));
     const roll = 1.6 * yawNorm;
     const hoverY = -0.013 * canvas.height * yawNorm;
     const cw = Math.min(canvas.width * 0.67, canvas.height * 0.67 * 0.75);
     const ch = cw * (4.0 / 3.0);
     const dCam = 3.8 * cw;
     writeRotMats(curYaw, curPitch, roll);
+    uploadOrbit(timeAcc, cw, hoverY);
 
     gl.uniform2f(loc.u_res, canvas.width, canvas.height);
     gl.uniform2f(loc.u_cardSize, cw, ch);
     gl.uniform1f(loc.u_dCam, dCam);
     gl.uniform1f(loc.u_time, timeAcc);
-    gl.uniform1f(loc.u_yaw, curYaw);
+    gl.uniform1f(loc.u_yaw, localYaw);
     gl.uniform1f(loc.u_pitch, curPitch);
     gl.uniform1f(loc.u_hoverY, hoverY);
     gl.uniform1f(loc.u_holoGain, holoGain);
@@ -1675,11 +1820,12 @@ async function init() {
       return;
     }
     timeAcc += dt * (2.0 * Math.PI / 5.2);
-    if (autoOrbit && !manualHold && !gyroEnabled) {
-      targetYaw = 24.0 * Math.sin(timeAcc);
+    if (autoOrbit && !manualHold && !gyroEnabled && !flipping) {
+      targetYaw = faceAngle + 24.0 * Math.sin(timeAcc);
       targetPitch = 11.5 * Math.sin(2.0 * timeAcc);
     }
-    const damp = 1.0 - Math.exp(-9.0 * dt);
+    if (flipping && Math.abs(targetYaw - curYaw) < 1.0) flipping = false;
+    const damp = 1.0 - Math.exp(-(flipping ? 5.5 : drag ? 22 : 9) * dt);
     curYaw += (targetYaw - curYaw) * damp;
     curPitch += (targetPitch - curPitch) * damp;
     drawNow();
@@ -1704,36 +1850,62 @@ async function init() {
   function updateFromPointer(clientX, clientY) {
     const nx = (clientX / window.innerWidth) * 2.0 - 1.0;
     const ny = (clientY / window.innerHeight) * 2.0 - 1.0;
-    targetYaw = Math.max(-30.0, Math.min(30.0, nx * 30.0));
+    targetYaw = faceAngle + Math.max(-30.0, Math.min(30.0, nx * 30.0));
     targetPitch = Math.max(-19.0, Math.min(19.0, -ny * 19.0));
   }
   canvas.addEventListener("pointermove", (e) => {
-    if (gyroEnabled) return;
+    if (gyroEnabled || flipping) return;
+    if (drag) {
+      if (drag.id !== e.pointerId) return;
+      targetYaw = drag.yaw + 180 * (e.clientX - drag.x) / Math.min(innerWidth * 0.6, innerHeight * 0.50);
+      targetPitch = Math.max(-19, Math.min(19, drag.pitch - (e.clientY - drag.y) * 0.12));
+      ensureLoop();
+      return;
+    }
     forcedPose = null;
     manualHold = true;
     dismissHint();
     updateFromPointer(e.clientX, e.clientY);
     ensureLoop();
   });
-  canvas.addEventListener("pointerleave", () => { manualHold = false; ensureLoop(); });
+  canvas.addEventListener("pointerleave", () => { if (!drag) manualHold = false; ensureLoop(); });
   canvas.addEventListener("pointerdown", (e) => {
+    if (gyroEnabled || drag || !e.isPrimary) return;
     forcedPose = null;
     manualHold = true;
     dismissHint();
-    updateFromPointer(e.clientX, e.clientY);
+    if (legendary) {
+      flipping = false;
+      canvas.setPointerCapture(e.pointerId);
+      drag = {id:e.pointerId, x:e.clientX, y:e.clientY, yaw:curYaw, pitch:curPitch};
+      targetYaw = curYaw;
+      targetPitch = curPitch;
+    } else updateFromPointer(e.clientX, e.clientY);
     ensureLoop();
   });
   canvas.addEventListener("dblclick", () => {
     resetView();
   });
-  window.addEventListener("pointerup", () => {
-    if (autoOrbit) manualHold = false;
-  });
+  function endDrag(e) {
+    if (drag) {
+      if (drag.id !== e.pointerId) return;
+      faceAngle = Math.round(targetYaw / 180) * 180;
+      targetYaw = faceAngle + Math.max(-30, Math.min(30,targetYaw-faceAngle));
+      drag = null;
+    }
+    if (autoOrbit || legendary) manualHold = false;
+    ensureLoop();
+  }
+  window.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("lostpointercapture", endDrag);
 
   const btnOrbit = document.getElementById("btnOrbit");
   const orbitLbl = document.getElementById("orbitLbl");
   const btnGyro = document.getElementById("btnGyro");
   const btnReset = document.getElementById("btnReset");
+  const btnFlip = document.getElementById("btnFlip");
+  if (legendary) btnFlip.style.display = "";
   const btnBg = document.getElementById("btnBg");
   const bgLabel = document.getElementById("bgLabel");
   const bgSwatch = document.getElementById("bgSwatch");
@@ -1878,6 +2050,8 @@ async function init() {
   }
   function resetView() {
     forcedPose = null;
+    faceAngle = 0; drag = null; flipping = false;
+    curYaw -= 360 * Math.round(curYaw / 360);
     autoOrbit = false;
     manualHold = false;
     btnOrbit.classList.remove("active");
@@ -1892,6 +2066,17 @@ async function init() {
   }
 
   btnOrbit.onclick = toggleOrbit;
+  btnFlip.onclick = () => {
+    if (!legendary || drag || flipping) return;
+    forcedPose = null;
+    dismissHint();
+    faceAngle += 180;
+    targetYaw = faceAngle;
+    targetPitch = 0;
+    manualHold = false;
+    flipping = true;
+    ensureLoop();
+  };
   btnReset.onclick = resetView;
   btnZen.onclick = toggleZen;
 
@@ -1948,7 +2133,11 @@ async function init() {
     btnLang.title = tr.langTitle;
     btnZen.title = tr.zenTitle;
     btnZen.setAttribute("aria-label", tr.zenAria);
-    if (hintPill) hintPill.textContent = tr.hint;
+    if (hintPill) hintPill.textContent = legendary
+      ? (curLang === "zh" ? "横拖 360° · F 翻面 · 双击归零" : "Drag 360° · F to flip · Double-click to reset")
+      : tr.hint;
+    btnFlip.title = curLang === "zh" ? "翻面 (F)" : "Flip (F)";
+    btnFlip.setAttribute("aria-label", btnFlip.title);
     craftPop.setAttribute("aria-label", tr.craftAria);
     document.getElementById("controls").setAttribute("aria-label", tr.controlsAria);
     orbitLbl.textContent = tr.orbit;
@@ -2054,6 +2243,7 @@ async function init() {
     const ch = cw * (4.0 / 3.0);
     const dCam = 3.8 * cw;
     writeRotMats(yaw, pitch, roll);
+    uploadOrbit(ang, cw, hoverY);
 
     gl.useProgram(prog);
     gl.viewport(0, 0, w, h);
@@ -2488,12 +2678,14 @@ async function init() {
       toggleOrbit();
     } else if (e.code === "KeyR") {
       resetView();
+    } else if (e.code === "KeyF" && legendary && !e.repeat) {
+      btnFlip.click();
     }
   });
 
   function handleOrient(e) {
     if (!gyroEnabled || e.gamma == null || e.beta == null) return;
-    targetYaw = Math.max(-30.0, Math.min(30.0, e.gamma * 0.95));
+    targetYaw = faceAngle + Math.max(-30.0, Math.min(30.0, e.gamma * 0.95));
     targetPitch = Math.max(-19.0, Math.min(19.0, (e.beta - 45) * 0.65));
     ensureLoop();
   }
@@ -2712,6 +2904,13 @@ def main():
         "fgBevel": encode_webp_uri(Image.fromarray(fg_bevel_rgba, "RGBA"), quality=90),
         "propMask": encode_png_uri(pm_pil),
     }
+    for name in ("near", "far"):
+        if meta.get(name):
+            with Image.open(proc_dir / f"master_{name}.png") as im:
+                assets[name] = encode_webp_uri(im.resize((TEX_W, TEX_H), Image.Resampling.LANCZOS), quality=95)
+    if meta.get("custom_back"):
+        with Image.open(proc_dir / "master_back.png") as im:
+            assets["back"] = encode_webp_uri(im.resize((TEX_W, TEX_H), Image.Resampling.LANCZOS), quality=94)
 
     title_esc = html.escape(str(meta.get("title", "3D 全息流麻收藏卡")))
     badge_esc = html.escape(str(meta.get("badge", "SAR / UR")))
