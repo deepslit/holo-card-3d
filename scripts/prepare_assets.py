@@ -35,6 +35,19 @@ def find_layer(folder: Path, stems: list[str]) -> Path | None:
     return None
 
 
+def near_settings(data: dict) -> dict:
+    """UV pivot after fitting. Depth is measured in card widths, above the relief."""
+    u, v = map(float, data.get("pivot_uv", [0.5, 0.0]))
+    swing = float(data.get("swing_deg", 0))
+    depth = float(data.get("depth", 0.10))
+    lift = float(data.get("lift", 0.0))
+    if not 0 <= lift <= 0.06:
+        raise ValueError("near.lift must be in [0,0.06] of card height")
+    if not (0 <= u <= 1 and 0 <= v <= 1 and 0 <= swing <= 12 and 0.055 <= depth <= 0.16):
+        raise ValueError("near requires pivot_uv in [0,1], swing_deg in [0,12], depth in [0.055,0.16]")
+    return {"pivot_uv": [u, v], "swing_deg": swing, "depth": depth, "lift": lift}
+
+
 def resolve_fallback_frame(fallback_name: str | None) -> Path:
     name = (fallback_name or "classic_sar_gold").strip()
     if name.lower().endswith(".png"):
@@ -1260,6 +1273,31 @@ def main():
     fg_pil.save(proc_dir / "master_fg.png")
 
     masks_rgba, meta = build_masks_and_meta(bg_rgb, mid_rgba, fg_rgba, cfg, palettes_db)
+    tier = cfg.get("scene_tier", "standard")
+    if tier not in ("standard", "legendary"):
+        raise ValueError("scene_tier must be standard or legendary")
+    meta["scene_tier"] = tier
+    back_path = find_layer(raw_dir, ["back"])
+    if tier == "legendary" and back_path:
+        with Image.open(back_path) as source:
+            back = resize_exact_3_4(source.convert("RGB"), "cover")
+        back.save(proc_dir / "master_back.png")
+        meta["custom_back"] = True
+    scene_layers = {}
+    for name in ("near", "far"):
+        path = find_layer(raw_dir, [name])
+        if not path:
+            continue
+        with Image.open(path) as source:
+            if source.size != orig_mid_size or mid_fit_applied == "contain_safe":
+                raise ValueError(f"{name} and mid need matching full canvases. Use a shared 3:4 crop.")
+            layer = resize_exact_3_4(source.convert("RGBA"), "cover")
+        lo, hi = layer.getchannel("A").getextrema()
+        if lo > 16 or hi < 32:
+            raise ValueError(f"{name} needs a visible object on a transparent background")
+        meta[name] = near_settings(cfg.get("near", {})) if name == "near" else True
+        scene_layers[name] = layer
+        layer.save(proc_dir / f"master_{name}.png")
     meta["bg_source"] = bg_source
     meta["depth_source"] = depth_source
     meta["ecc_iou_raw"] = round(iou_raw, 4)
@@ -1292,7 +1330,11 @@ def main():
     (proc_dir / "scene_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # 4-panel QA inspection grid
-    comp = Image.alpha_composite(Image.alpha_composite(bg_pil.convert("RGBA"), mid_pil), fg_pil)
+    comp = bg_pil.convert("RGBA")
+    front = (fg_pil, scene_layers.get("near")) if tier == "legendary" else (scene_layers.get("near"), fg_pil)
+    for layer in (scene_layers.get("far"), mid_pil, *front):
+        if layer is not None:
+            comp = Image.alpha_composite(comp, layer)
     overlay = np.array(comp.convert("RGB")).copy()
     if meta["face_box"] is not None:
         fx0, fy0, fx1, fy1 = [int(v * s) for v, s in zip(meta["face_box"], [MASTER_W, MASTER_H, MASTER_W, MASTER_H])]

@@ -1,13 +1,13 @@
 ---
 name: holo-card-3d
-description: "Create 3D holographic and flowing-quicksand (流麻) collector cards from a reference image via zero-image-gen local matting or AI layer redraw, exporting a 3-deliverable bundle (60fps offline WebGL2 HTML, ~16.7fps 690x960 zero-ghosting transparent WebP, and ~16.7fps 460x640 GIF). Use when the user asks to turn an image or character into a 3D holo card, SAR/UR collector card, or interactive quicksand card. Not for general 2D photo editing or video generation."
+description: "Create interactive 3D holographic, SAR/UR and quicksand (流麻) collector cards from artwork or characters. Supports local matting, AI redraw, Nano Banana 3 (B3) layers via gflow or Gemini API, and optional Legendary 360° two-sided cards (翻面、立体卡背). Exports offline WebGL2 HTML, transparent WebP and GIF."
 metadata:
   short-description: Turn images into 3D holo quicksand HTML, WebP, and GIF cards
-  version: "2.4.0"
+  version: "2.6.0"
   compatibility: Portable across any SKILL.md-compatible agent harness (Claude Code, Codex, Antigravity, Cursor, Windsurf, Gemini CLI, OpenCode, Cline, GitHub Copilot, etc.) or standalone CLI; requires Python 3.10+ with numpy, Pillow, and opencv-python.
 ---
 
-# 3D Holo Quicksand Collector Card (`holo-card-3d` · v2.4)
+# 3D Holo Quicksand Collector Card (`holo-card-3d` · v2.6)
 
 Turn a user-provided image into a standardized 3-layer + relief-depth 3D SAR/UR collector card with holographic foil, flowing quicksand + 3D micro-sequins, metallic bevel frames, optional **1 surgical prop light sweep + 1 analytical SDF motion motif**, and a 3-file deliverable bundle.
 
@@ -31,6 +31,8 @@ python scripts/generate_builtin_frames.py
 
 ### Phase 1: Inspect Input & Propose Default Plan
 
+Choose the rendering tier separately from the artwork route. Keep `scene_tier: "standard"` by default. For 360° flip, a printed reverse, dramatic depth or a floating foreground hero, offer `"legendary"`. Both tiers can run offline. For Legendary or Nano Banana 3 (B3), read [references/banana3.md](./references/banana3.md) before requesting assets. A front-only source can use a procedural reverse.
+
 1. Inspect the user's reference image first (aspect ratio, backdrop type, whether the subject is already polished art, and whether a distinct hero prop exists).
 2. Classify the user's intent into one of **3 explicit routes** (never silently call AI image-gen to redraw a character when the user asked to keep the original artwork):
    - **Route 1 — Keep Original Artwork (Zero Image Gen)**: Pixel-faithful local matting via [scripts/matte_layers.py](./scripts/matte_layers.py) (`rgba` / `green` / `magenta` / `blue` / `solid` -> transparent cutout + procedural `bg_preset` backdrop; complex/non-uniform full illustrations or photos default to full-bleed opaque passthrough `none` — never auto-running OpenCV `grabcut` — preserving 100% original pixels with relief depth, built-in frame, and top-coat craft lamination) + `--auto-depth`. Works from **1 single image**.
@@ -48,7 +50,9 @@ python scripts/generate_builtin_frames.py
 
 ### Phase 2: Acquire Source Layers (`<workdir>/01_raw_layers/`)
 
-Initialize `<workdir>/card_config.json` (adapted from [assets/card_config.example.json](./assets/card_config.example.json)) and `<workdir>/01_raw_layers/`.
+For **Nano Banana 3**, prefer existing exports when available. For an authorized split or repair use [scripts/banana3.py](./scripts/banana3.py) per [the B3 guide](./references/banana3.md). Select `--provider gflow` for Flow, `--provider api` for Gemini Developer API or `--provider vertex` for Google Cloud express mode. Only add `--execute` when upload to that provider and quota use are authorized. Never switch providers automatically. Check `preview.jpg` for actual layer order, complete limbs and intact props. Use [scripts/import_banana3.py](./scripts/import_banana3.py) in a fresh workdir to create the raw layers and config.
+
+For other sources, initialize `<workdir>/card_config.json` (adapted from [assets/card_config.example.json](./assets/card_config.example.json)) and `<workdir>/01_raw_layers/`.
 
 - **Route 1 (Zero Image Gen)**: Copy the original image directly to `01_raw_layers/mid.<ext>` (`key_color: "auto"` detects native alpha, green / magenta / blue screens, and uniform plain backdrops such as white, which are keyed as `solid`; very tall or wide images are auto-fitted with safe margins, so the subject renders smaller — crop toward 3:4 first when the user wants it larger). A photo with a busy background stays full-bleed by default; to lift the subject out of it instead, run `matte` with `--key-color grabcut` (local, keeps the original pixels) and inspect `cutout_check.png` — it works for a subject clearly separated from its surroundings, not for fine fur or objects touching the subject. Omit `bg`, `fg`, and `mid_depth` unless the user supplies them — `prepare_assets.py` auto-synthesizes the atmospheric backdrop and relief depth and applies `fallback_frame`.
 - **Theme pack (single image, no image generation)**: list the packs with `python scripts/theme_packs.py --list`, then run `python scripts/theme_packs.py --apply <name> --workdir <workdir>`. It copies the pack's `bg` and `fg` into `01_raw_layers/` (never overwriting layers already there) and writes the pack's lighting / holo / material / motif presets and `breakout` into `card_config.json`; continue with the normal stages using `--auto-depth`. When the pack images are not in this copy of the skill (the SkillHub bundle ships without images), `--list` says "not downloaded": tell the user it is a one-time download of about 3.5 MB from the skill's own GitHub repository (Gitee mirror as fallback, checksums verified) and run `python scripts/theme_packs.py --fetch`. If the download is not possible, use a `bg_preset` and a built-in frame instead.
@@ -101,7 +105,7 @@ Always separate **Technical Verification** from **Visual QA** in your delivery r
 ### Phase 5: Deliver 3-File Bundle (`<workdir>/output/`)
 
 State accurate per-format frame rates explicitly on delivery:
-1. `holographic_card.html` — Offline single-file **`60 fps`** WebGL2 interactive 3D card (`5.2s` auto-orbit, `±30°/±19°` drag & gyro, `流畅`/`高清` toggle).
+1. `holographic_card.html` — Offline single-file WebGL2 card (60 fps target, 5.2s orbit, hover and gyro tilt). In Legendary, check both faces and the 90° edge in a browser. Tell the user to drag horizontally or press **F** to flip and double-click to reset. Animated exports retain the front orbit.
 2. `holographic_card.webp` — `690x960` transparent RGBA animated WebP (**`84` frames @ `60 ms/frame` ≈ `16.7 fps`, `5.04s`**, zero-ghosting `dispose=1, no_blend=1`).
 3. `holographic_card.gif` — `460x640` themed studio-backdrop GIF (**`84` frames @ `60 ms/frame` ≈ `16.7 fps`, `5.04s`**, 256-color Median Cut + Floyd–Steinberg).
 
