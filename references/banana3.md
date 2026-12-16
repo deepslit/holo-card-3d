@@ -8,19 +8,23 @@ For a new illustration, use the user's chosen image tool for one finished 3:4 co
 
 ## Choose one provider
 
-The optional [banana3.py](../scripts/banana3.py) accepts one flat 3:4 PNG, JPEG or WebP. Both commands below print a local plan. Append **`--execute`** to just one after the user has authorized that service and quota use. This sends the source and prompt to Google. Each run needs a new output directory. Existing exports can go straight to local import.
+The optional [banana3.py](../scripts/banana3.py) accepts one flat 3:4 PNG, JPEG or WebP. The commands below print a local plan. Append **`--execute`** to just one after the user has authorized that service and quota use. This sends the source and prompt to Google. Each run needs a new output directory. Existing exports can go straight to local import.
 
 | Provider | Setup | Split | Repair |
 | --- | --- | --- | --- |
 | `gflow` | Optional signed-in CLI with `gflow image layers --help` and Flow access | Flow Image Extract | Nano 3 image edit plus local chroma key |
 | `api` | Set `GEMINI_API_KEY` or `GOOGLE_API_KEY` in the environment | [Gemini Interactions API](https://ai.google.dev/gemini-api/docs/image-generation#layer-decomposition) with `gemini-nano-banana-3` | Transparent PNG from the same API |
+| `vertex` | Set `GCP_API_KEY` to a [Google Cloud express mode key](https://docs.cloud.google.com/gemini/platform/models/start/express-mode) | [Google Cloud generateContent](https://docs.cloud.google.com/gemini/platform/models/capabilities/transparent-images) with `gemini-nano-banana-3` | Transparent PNG from the same Cloud endpoint |
 
 ```bash
 python scripts/banana3.py split front.png --provider gflow --out split --count 4 --prompt "In order: empty cathedral, halo, entire character with staff, floating whale with fins and tail."
 python scripts/banana3.py split front.png --provider api --out split --count 4 --prompt "In order: empty cathedral, halo, entire character with staff, floating whale with fins and tail."
+python scripts/banana3.py split front.png --provider vertex --size 1K --out split --count 4 --prompt "In order: empty cathedral, halo, entire character with staff, floating whale with fins and tail."
 ```
 
-Replace the nouns to match the image. Count the background in `--count` (3–6, default 3). For gflow, `--project` selects a project and `--web` requests a visible browser for this command only. Otherwise the CLI uses its own settings. For the API, the client requests 2K PNGs with `store: false`. Only isolated repairs force transparent output so the base stays opaque. Never put credentials in a prompt, config or command argument. On quota or transport errors, check the provider and any saved outputs before another attempt. The wrapper never switches providers.
+Replace the nouns to match the image. Count the background in `--count` (3–6, default 3). For gflow, `--project` selects a project and `--web` requests a visible browser for this command only. Otherwise the CLI uses its own settings.
+
+Both API providers accept `--size 1K` for a small trial and default to 2K PNGs. Only isolated repairs force transparent output so the base stays opaque. The Interactions client uses `store: false`. The Cloud client uses the global express endpoint and requires its own key. Each provider uses its own quota. Never put credentials in a prompt, config or command argument. On quota or transport errors, check the provider and any saved outputs before another attempt. The wrapper never switches providers.
 
 ## Import locally
 
@@ -49,6 +53,7 @@ For a repair, select one provider and review the plan before adding `--execute`:
 ```bash
 python scripts/banana3.py repair front.png --provider gflow --web --out fixed --key green --prompt "Full character without the skateboard. Complete the bent knee, shin and rear sneaker."
 python scripts/banana3.py repair front.png --provider api --out fixed --prompt "Full character without the skateboard. Complete the bent knee, shin and rear sneaker."
+python scripts/banana3.py repair front.png --provider vertex --out fixed --prompt "Full character without the skateboard. Complete the bent knee, shin and rear sneaker."
 ```
 
 Inspect `fixed/layer_00.png` on its own. Flow also keeps the unkeyed image. Select `--key magenta` or `--key blue` for a green subject. Check scale and placement against the original before using the replacement as `--mid` or `--near`. A repair may change resolution or placement. Register it to the original full canvas first.

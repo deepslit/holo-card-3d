@@ -144,11 +144,12 @@ Set `"scene_tier": "legendary"` in `card_config.json`. Drag horizontally to rota
 
 The optional [Nano Banana 3 workflow](references/banana3.md) imports a clean background, distant scenery, relief subject and floating prop. Orbiting lights pass behind the subject. The near object casts a moving shadow and can overlap the rim. Standard remains the default and both tiers work offline.
 
-**Choose one optional B3 provider.** Use a signed-in `gflow` CLI or the Gemini API with `GEMINI_API_KEY` in the environment. Each command previews the plan locally. Add `--execute` to one command to send the art to Google and use provider quota.
+**Choose one optional B3 provider.** Use a signed-in `gflow` CLI, Gemini Developer API with `GEMINI_API_KEY`, or Google Cloud express mode with `GCP_API_KEY`. Each command previews the plan locally. Add `--execute` to one command to send the art to Google and use provider quota.
 
 ```bash
 python scripts/banana3.py split front.png --provider gflow --out split --prompt "Empty city, full character, skateboard"
 python scripts/banana3.py split front.png --provider api --out split --prompt "Empty city, full character, skateboard"
+python scripts/banana3.py split front.png --provider vertex --size 1K --out split --prompt "Empty city, full character, skateboard"
 ```
 
 Check `split/preview.jpg`. For background, character and skateboard in that order, import as shown below. Existing exports can start here. Use `--web` for a visible gflow browser. See [cutout repair](references/banana3.md#inspect-and-deliver) for occluded limbs and props.

@@ -63,7 +63,7 @@ class Providers(unittest.TestCase):
         self.opener.return_value = io.BytesIO(json.dumps({"steps": steps}).encode())
 
     def test_preview_only(self):
-        for provider in ("api", "gflow"):
+        for provider in ("api", "gflow", "vertex"):
             self.invoke(provider, execute=False)
         self.opener.assert_not_called()
         self.cli.assert_not_called()
@@ -100,6 +100,41 @@ class Providers(unittest.TestCase):
         self.assertEqual(data["response_format"]["background"], "transparent")
         self.assertEqual(len(banana3.layer_paths(self.out)), 1)
 
+    def test_vertex_split_and_credentials(self):
+        parts = [{"text": "Layers"}, {"thought": True, "inlineData": part(self.bg)}]
+        for im in (self.bg, self.mid, self.near):
+            parts.append({"inlineData": {"mimeType": "image/png", "data": part(im)["data"]}})
+        self.opener.return_value = io.BytesIO(json.dumps(
+            {"candidates": [{"content": {"parts": parts}}]}).encode())
+        with patch.dict(os.environ, {"GCP_API_KEY": "cloud-test-key"}):
+            self.invoke("vertex", "--size", "1K")
+        req = self.opener.call_args.args[0]
+        self.assertEqual(req.full_url, banana3.VERTEX)
+        self.assertEqual(req.get_header("X-goog-api-key"), "cloud-test-key")
+        self.assertNotIn("cloud-test-key", self.log.getvalue())
+        self.assertNotIn(b"cloud-test-key", req.data)
+        config = json.loads(req.data)["generationConfig"]["imageConfig"]
+        self.assertEqual(config["imageSize"], "1K")
+        self.assertNotIn("background", config)
+        self.assertEqual(len(banana3.layer_paths(self.out)), 3)
+
+    def test_vertex_does_not_borrow_developer_key(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "developer-only"}, clear=True):
+            with self.assertRaises(SystemExit):
+                self.invoke("vertex")
+        self.opener.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_vertex_repair(self):
+        blob = {"mimeType": "image/png", "data": part(self.mid)["data"]}
+        self.opener.return_value = io.BytesIO(json.dumps(
+            {"candidates": [{"content": {"parts": [{"inlineData": blob}]}}]}).encode())
+        with patch.dict(os.environ, {"GCP_API_KEY": "cloud-test-key"}):
+            self.invoke("vertex", "--prompt", "Entire whale", task="repair")
+        fmt = json.loads(self.opener.call_args.args[0].data)["generationConfig"]["imageConfig"]
+        self.assertEqual(fmt["background"], "TRANSPARENT")
+        self.assertEqual(fmt["imageSize"], "2K")
+
     def test_api_quota_does_not_resubmit(self):
         self.opener.side_effect = HTTPError(banana3.API, 429, "quota", {}, None)
         with self.assertRaises(SystemExit):
@@ -130,6 +165,7 @@ class Providers(unittest.TestCase):
         env = self.cli.call_args.kwargs["env"]
         self.assertEqual(env["GFLOW_CLI_TRANSPORT"], "direct_http")
         self.assertNotIn("GEMINI_API_KEY", env)
+        self.assertNotIn("GCP_API_KEY", env)
         self.assertNotIn("--transport", cmd)
         self.assertEqual(len(assign_roles(self.out, ["bg", "mid", "mid"])["mid"]), 2)
 

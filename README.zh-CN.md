@@ -144,11 +144,12 @@ python scripts/play_pack_opener.py --workdir ./my_card
 
 可选用 [Nano Banana 3 拆层与导入](references/banana3.md) 将完整原画拆成补全背景、远景、人物、近景道具。近景能越过卡框、投下动态阴影，环绕光点会从人物背后穿过。默认标准档和纯本地流程仍可用。
 
-**B3 有两种可选接入方式**。已有 Flow 登录环境可用 `gflow`，需要脚本自动化可用 `api`，通过环境变量 `GEMINI_API_KEY` 读取密钥。以下两行任选一行，默认仅在本地预览请求。加上 `--execute` 才会把原画传给 Google 并可能消耗额度。
+**B3 有三种可选接入方式**。已有 Flow 登录环境可用 `gflow`。使用 Gemini Developer API 选 `api` 并设置 `GEMINI_API_KEY`。使用 Google Cloud 快速模式选 `vertex` 并设置 `GCP_API_KEY`。以下命令任选一行，默认仅在本地预览请求。加上 `--execute` 才会把原画传给 Google 并可能消耗对应额度。
 
 ```bash
 python scripts/banana3.py split front.png --provider gflow --out split --prompt "Empty city, full character, skateboard"
 python scripts/banana3.py split front.png --provider api --out split --prompt "Empty city, full character, skateboard"
+python scripts/banana3.py split front.png --provider vertex --size 1K --out split --prompt "Empty city, full character, skateboard"
 ```
 
 检查 `split/preview.jpg`。如果顺序为背景、人物、滑板，就运行下面的导入命令。已有图层可以直接导入。需要用浏览器时给 gflow 加 `--web`，人物被遮挡时可按[单层修复说明](references/banana3.md#inspect-and-deliver)补全。

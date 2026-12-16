@@ -50,7 +50,7 @@ Choose the rendering tier separately from the artwork route. Keep `scene_tier: "
 
 ### Phase 2: Acquire Source Layers (`<workdir>/01_raw_layers/`)
 
-For **Nano Banana 3**, prefer existing exports when available. For an authorized split or repair use [scripts/banana3.py](./scripts/banana3.py) with the chosen `--provider gflow` or `--provider api` per [the B3 guide](./references/banana3.md). Only add `--execute` when upload to that provider and quota use are authorized. Never switch providers automatically. Check `preview.jpg` for actual layer order, complete limbs and intact props. Use [scripts/import_banana3.py](./scripts/import_banana3.py) in a fresh workdir to create the raw layers and config.
+For **Nano Banana 3**, prefer existing exports when available. For an authorized split or repair use [scripts/banana3.py](./scripts/banana3.py) per [the B3 guide](./references/banana3.md). Select `--provider gflow` for Flow, `--provider api` for Gemini Developer API or `--provider vertex` for Google Cloud express mode. Only add `--execute` when upload to that provider and quota use are authorized. Never switch providers automatically. Check `preview.jpg` for actual layer order, complete limbs and intact props. Use [scripts/import_banana3.py](./scripts/import_banana3.py) in a fresh workdir to create the raw layers and config.
 
 For other sources, initialize `<workdir>/card_config.json` (adapted from [assets/card_config.example.json](./assets/card_config.example.json)) and `<workdir>/01_raw_layers/`.
 
